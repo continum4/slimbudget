@@ -94,18 +94,31 @@
   .menu :is(a, button) { display: flex; justify-content: flex-start; inline-size: 100%; min-block-size: 3rem; align-items: center; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-2); background: none; color: inherit; text-decoration: none; font-weight: 400; }
   .menu :is(a, button):hover:not(:disabled) { background: var(--surface-2); }
   .menu form { margin: 0; }
+  .menu ul { list-style: none; margin: 0; padding: 0; }
   .menu a[aria-current] { font-weight: 700; border-inline-start: 4px solid var(--accent); border-start-start-radius: 0; border-end-start-radius: 0; }
-  .menu .account { border-block-start: 1px solid var(--line); margin-block-start: var(--space-2); padding-block-start: var(--space-2); }
-
+  /* Collapsed: one section per group, the user's own links last */
+  .menu-title { margin: 0; padding: var(--space-2) var(--space-3) var(--space-1); color: var(--muted); font-size: .8125rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
+  .menu-group + .menu-group, .account-menu > li + li { border-block-start: 1px solid var(--line); margin-block-start: var(--space-2); padding-block-start: var(--space-1); }
+  .menu .account-button, .menu .search svg { display: none; }
   .topbar.is-wide {
-    .menu-button { display: none; }
+    .menu-button, .menu-title, .narrow-only { display: none; }
     .site-nav { flex: 1 0 auto; margin: 0; }
     .menu { position: static; display: flex; align-items: center; gap: .1rem; inline-size: auto; max-block-size: none; overflow: visible; margin: 0; padding: 0; border: 0; background: none; color: var(--topbar-ink-2); }
-    .menu :is(a, button) { min-block-size: 2.5rem; padding: var(--space-1) .6rem; font-size: .9375rem; border-radius: var(--radius-2); }
-    .menu :is(a, button):hover:not(:disabled) { background: rgb(255 255 255 / .12); color: #fff; }
-    .menu :is(a, button) { border-block: 3px solid transparent; }
-    .menu a[aria-current] { color: #fff; border-inline: 0; border-block-end-color: #86b6ef; border-radius: 0; }
-    .menu .account { margin: 0; margin-inline-start: auto; border: 0; padding: 0; }
+    .menu-group, .menu-group:not(.account) > ul { display: contents; }
+    :is(.menu-group:not(.account) a, .account-button) { inline-size: auto; min-block-size: 2.5rem; padding: var(--space-1) .6rem; font-size: .9375rem; border: 0; border-block: 3px solid transparent; border-radius: var(--radius-2); color: inherit; }
+    :is(.menu-group:not(.account) a, .account-button):hover:not(:disabled) { background: rgb(255 255 255 / .12); color: #fff; }
+    :is(.menu-group:not(.account) a[aria-current], .is-section) { color: #fff; font-weight: 400; border-inline: 0; border-block-end-color: #86b6ef; border-radius: 0; }
+    /* Search and the user's menu go to the end of the row */
+    .menu .search { margin-inline-start: auto; }
+    .menu .search span { position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; white-space: nowrap; }
+    .menu .search svg, .account-button svg { display: block; inline-size: 1.25rem; block-size: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .account-button { anchor-name: --account-button; display: inline-flex; gap: var(--space-1); }
+    .account-menu {
+      position: fixed; inset: auto; inset-block-start: 4.25rem; inset-block-start: anchor(--account-button bottom); inset-inline-end: 1rem; inset-inline-end: anchor(--account-button end); margin: var(--space-2) 0 0;
+      inline-size: min(80dvw, 16rem); padding: var(--space-2); background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    .account-menu .menu-title { display: block; }
+    .account-menu .menu-title.narrow-only { display: none; }
   }
   .topbar.is-measuring, .topbar.is-measuring * { transition: none; }
 

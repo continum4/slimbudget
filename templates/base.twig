@@ -19,20 +19,43 @@
     <a class="brand" href="/months/{{ current_ym }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19v-6M10 19V6M16 19v-4M22 19v-8" transform="translate(-1)"/></svg><span>{{ t('app.name') }}</span></a>
     <nav class="site-nav" aria-label="{{ t('app.main_nav') }}">
       <button class="menu-button" type="button" popovertarget="menu" popovertargetaction="toggle" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>{{ t('app.menu') }}</span></button>
+      {# Inline when it fits (app.js): the groups line up, Trends stays inside Year and the rest folds behind the user's name #}
+      {% set nav_year = '/years/' ~ m|slice(0, 4) %}
       <ul id="menu" class="menu" popover="auto">
-        {% for url, key in {
-          ('/months/' ~ m): 'month', ('/months/' ~ m ~ '/expenses'): 'expenses', ('/months/' ~ m ~ '/cards'): 'cards',
-          ('/months/' ~ m ~ '/bills'): 'bills', ('/months/' ~ m ~ '/installments'): 'installments', ('/years/' ~ m|slice(0, 4)): 'year', '/search': 'search'
-        } %}
-        <li><a href="{{ url }}"{% if path == url or (key == 'year' and path starts with '/years/') %} aria-current="page"{% endif %}>{{ t('nav.' ~ key) }}</a></li>
-        {% endfor %}
-        {% if me.role == 'admin' %}
-        {% for url, key in {'/catalogs/categories': 'catalogs', '/users': 'users', '/settings': 'settings'} %}
-        <li><a href="{{ url }}"{% if path starts with url|replace({'/categories': ''}) %} aria-current="page"{% endif %}>{{ t('nav.' ~ key) }}</a></li>
-        {% endfor %}
-        {% endif %}
-        <li class="account"><a href="/profile"{% if path == '/profile' %} aria-current="page"{% endif %}>{{ me.name }}</a></li>
-        <li><form method="post" action="/logout">{{ csrf() }}<button>{{ t('app.log_out') }}</button></form></li>
+        <li class="menu-group"><p class="menu-title" id="nav-month">{{ m|month }}</p>
+          <ul aria-labelledby="nav-month">
+            {% for url, key in {('/months/' ~ m): 'month', ('/months/' ~ m ~ '/expenses'): 'expenses', ('/months/' ~ m ~ '/bills'): 'bills', ('/months/' ~ m ~ '/cards'): 'cards', ('/months/' ~ m ~ '/installments'): 'installments'} %}
+            <li><a href="{{ url }}"{% if path == url %} aria-current="page"{% endif %}>{{ t('nav.' ~ key) }}</a></li>
+            {% endfor %}
+          </ul>
+        </li>
+        <li class="menu-group"><p class="menu-title" id="nav-analysis">{{ t('nav.analysis') }}</p>
+          <ul aria-labelledby="nav-analysis">
+            <li><a href="{{ nav_year }}"{% if path matches '#^/years/\\d+$#' %} aria-current="page"{% elseif path starts with '/years/' %} class="is-section"{% endif %}>{{ t('nav.year') }}</a></li>
+            <li class="narrow-only"><a href="{{ nav_year }}/trends"{% if path starts with '/years/' and path ends with '/trends' %} aria-current="page"{% endif %}>{{ t('nav.trends') }}</a></li>
+            <li class="search"><a href="/search"{% if path == '/search' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span>{{ t('nav.search') }}</span></a></li>
+          </ul>
+        </li>
+        <li class="menu-group account">
+          <button class="account-button{% if path matches '#^/(profile|catalogs|users|settings)#' %} is-section{% endif %}" type="button" popovertarget="account-menu" aria-controls="account-menu">{{ me.name }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+          <ul id="account-menu" class="account-menu">
+            {% if me.role == 'admin' %}
+            <li><p class="menu-title" id="nav-admin">{{ t('nav.admin') }}</p>
+              <ul aria-labelledby="nav-admin">
+                {% for url, key in {'/catalogs/categories': 'catalogs', '/users': 'users', '/settings': 'settings'} %}
+                <li><a href="{{ url }}"{% if path starts with url|replace({'/categories': ''}) %} aria-current="page"{% endif %}>{{ t('nav.' ~ key) }}</a></li>
+                {% endfor %}
+              </ul>
+            </li>
+            {% endif %}
+            <li><p class="menu-title narrow-only" id="nav-account">{{ me.name }}</p>
+              <ul aria-labelledby="nav-account">
+                <li><a href="/profile"{% if path starts with '/profile' %} aria-current="page"{% endif %}>{{ t('profile.title') }}</a></li>
+                <li><form method="post" action="/logout">{{ csrf() }}<button>{{ t('app.log_out') }}</button></form></li>
+              </ul>
+            </li>
+          </ul>
+        </li>
       </ul>
     </nav>
     <a class="button light" href="/months/{{ m }}/expenses#new">{{ t('nav.add_expense') }}</a>
