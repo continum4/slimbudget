@@ -1,0 +1,9 @@
+{% import '_macros.twig' as ui %}
+{% set form = form ?? null %}
+<div class="field"><label for="debt_concept">{{ t('debts.concept') }}</label><input id="debt_concept" name="concept" maxlength="120" value="{{ old('concept', v.concept, form) }}" required></div>
+<div class="field"><label for="supplier">{{ t('app.optional', {label: t('debts.supplier')}) }}</label><input id="supplier" name="supplier" list="merchants" maxlength="80" value="{{ old('supplier', v.supplier, form) }}"></div>
+<div class="field"><label for="category_id">{{ t('fields.category') }}</label>{{ ui.category_select(categories, old('category_id', v.category_id, form)) }}</div>
+{{ ui.amount('total_amount', t('debts.total'), old('total_amount', v.total_amount|amount, form), true, 'debt_total') }}
+<div class="field"><label for="debt_purchased_on">{{ t('debts.purchased_on') }}</label><input type="date" id="debt_purchased_on" name="purchased_on" value="{{ old('purchased_on', v.purchased_on, form) }}" required></div>
+<div class="field"><label for="due_on">{{ due_required ? t('debts.due_on') : t('app.optional', {label: t('debts.due_on')}) }}</label><input type="date" id="due_on" name="due_on" value="{{ old('due_on', v.due_on, form) }}"{% if due_required %} required{% endif %}>{% if not due_required %}<small class="note">{{ t('debts.due_hint', {count: term}) }}</small>{% endif %}</div>
+<p class="note wide">{{ t('debts.mode_hint') }}</p>

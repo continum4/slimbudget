@@ -17,17 +17,22 @@ final class InstallmentController extends Controller
         $ym = $args['ym'];
         $plans = $this->budget->plans($ym);
         $projection = $this->budget->projection($ym);
+        $debts = $this->budget->debts($ym);
         $isCurrent = static fn (array $p): bool => $p['active_now'] || $p['left_count'] > 0;
+        $series = [$this->t('installments.series') => array_column($projection, 'amount')];
+        if (array_sum(array_column($projection, 'debts')) > 0) {
+            $series[$this->t('debts.series')] = array_column($projection, 'debts');
+        }
         return $this->render($response, 'installments.twig', [
             'ym' => $ym,
             'current' => array_values(array_filter($plans, $isCurrent)),
             'finished' => array_values(array_filter($plans, static fn (array $p): bool => !$isCurrent($p))),
-            'balance' => array_sum(array_map(static fn (array $p): float => (float) $p['total_amount'] / (int) $p['installments'] * (int) $p['left_count'], $plans)),
-            'projection' => $projection, 'cards' => $this->options('cards'), 'merchants' => $this->merchants(),
-            'chart' => Chart::columns(
-                array_map(fn (array $p): string => $this->translator->monthShort($p['ym']), $projection),
-                [$this->t('installments.series') => array_column($projection, 'amount')]
-            ),
+            'debts' => array_values(array_filter($debts, static fn (array $d): bool => $d['balance'] > 0)),
+            'paid_debts' => array_values(array_filter($debts, static fn (array $d): bool => $d['balance'] == 0)),
+            'balance' => array_sum(array_map(static fn (array $p): float => (float) $p['total_amount'] / (int) $p['installments'] * (int) $p['left_count'], $plans))
+                + array_sum(array_column($debts, 'balance_after')),
+            'projection' => $projection, 'cards' => $this->options('cards'), 'merchants' => $this->merchants(), 'categories' => $this->categories(), 'term' => DebtController::TERM,
+            'chart' => Chart::columns(array_map(fn (array $p): string => $this->translator->monthShort($p['ym']), $projection), $series),
         ]);
     }
 

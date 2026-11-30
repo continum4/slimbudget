@@ -1,0 +1,34 @@
+{% extends 'base.twig' %}
+{% import '_macros.twig' as ui %}
+{% block title %}{{ debt.concept }}{% endblock %}
+{% block content %}
+{% set looks = {paid: ['good', '✓'], partial: ['warn', '◔'], pending: ['warn', '○'], overdue: ['critical', '▲']} %}
+<div class="page-head"><h1>{{ debt.concept }}</h1><p class="note"><a href="/months/{{ ym }}/installments#debts">{{ t('debts.back') }}</a>{% if debt.supplier %} · {{ debt.supplier }}{% endif %} · {{ t('bills.due_on', {date: debt.due_on|day}) }} · <span class="pill {{ looks[debt.status][0] }}"><span aria-hidden="true">{{ looks[debt.status][1] }}</span> {{ t('debts.statuses.' ~ debt.status) }}</span></p></div>
+{% if debt.note %}<p class="notice info"><span class="icon" aria-hidden="true">◔</span> {{ debt.note }}</p>{% endif %}
+<dl class="kpis"><div><dt>{{ t('debts.balance') }}</dt><dd>{{ debt.balance|money }}</dd></div><div><dt>{{ t('debts.set_aside', {month: ym|month}) }}</dt><dd>{{ debt.share|money }}</dd></div><div><dt>{{ t('debts.paid') }}</dt><dd>{{ debt.paid|money }}</dd></div><div><dt>{{ t('debts.total') }}</dt><dd>{{ debt.total_amount|money }}</dd></div></dl>
+<div class="two-up">
+<section class="card"><h2>{{ t('debts.record') }}</h2>
+  {% if debt.balance > 0 %}
+  <form method="post" action="/debts/{{ debt.id }}/pay">{{ csrf() }}
+    <div class="field"><label for="spent_on">{{ t('fields.date') }}</label><input type="date" id="spent_on" name="spent_on" value="{{ old('spent_on', 'now'|date('Y-m-d')) }}" required></div>
+    <div class="field"><label for="description">{{ t('fields.description') }}</label><input id="description" name="description" maxlength="150" value="{{ old('description', t('debts.payment_of', {concept: debt.concept})) }}" required></div>
+    {{ ui.amount('payment', t('fields.amount'), old('payment', (debt.pending ?: debt.balance)|amount)) }}
+    {{ ui.people(people, old('person_id', default_person)) }}
+    <div class="field"><label for="card_id">{{ t('bills.card_if') }}</label>{{ ui.select('card_id', cards, old('card_id', ''), t('fields.no_card')) }}</div>
+    <p class="note">{{ t('debts.record_help', {category: debt.category}) }}</p>
+    <button class="primary">{{ t('debts.record') }}</button>
+  </form>
+  {% else %}<p>{{ t('debts.settled') }}</p>{% endif %}
+  <h2 class="spaced">{{ t('debts.payments') }}</h2>
+  {% if payments %}<table><caption class="visually-hidden">{{ t('debts.payments') }}</caption><tbody>{% for p in payments %}<tr><td class="date">{{ p.spent_on|day }}</td><td>{% if me.role == 'admin' or p.created_by == me.id %}<a href="/expenses/{{ p.id }}">{{ p.description }}</a>{% else %}{{ p.description }}{% endif %} <small>{{ p.person }}</small></td><td class="num">{{ p.amount|money }}</td></tr>{% endfor %}</tbody></table>{% else %}<p>{{ t('bills.no_linked') }}</p>{% endif %}
+</section>
+<section class="card"><h2>{{ t('debts.details') }}</h2>
+  <form method="post" action="/debts/{{ debt.id }}" class="form-grid two-col">{{ csrf() }}
+    {{ include('_debt_fields.twig', {v: debt, due_required: true}) }}
+    <div class="field wide"><label for="note">{{ t('app.optional', {label: t('fields.note')}) }}</label><input id="note" name="note" maxlength="255" value="{{ old('note', debt.note) }}"></div>
+    <div class="form-actions wide"><button>{{ t('debts.save') }}</button><button class="danger" form="delete-debt">{{ t('debts.delete') }}</button></div>
+  </form>
+  {{ ui.merchants(merchants) }}
+  <form id="delete-debt" method="post" action="/debts/{{ debt.id }}/delete" data-confirm="{{ t('debts.confirm_delete', {name: debt.concept}) }}">{{ csrf() }}</form>
+</section></div>
+{% endblock %}

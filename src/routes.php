@@ -5,6 +5,7 @@ use App\Controllers\AuthController;
 use App\Controllers\BillController;
 use App\Controllers\CardCycleController;
 use App\Controllers\CatalogController;
+use App\Controllers\DebtController;
 use App\Controllers\ExpenseController;
 use App\Controllers\InstallmentController;
 use App\Controllers\MonthController;
@@ -61,6 +62,12 @@ return static function (App $app): void {
         $g->get("/installments/$id", [InstallmentController::class, 'edit']);
         $g->post("/installments/$id", [InstallmentController::class, 'update']);
         $g->post("/installments/$id/delete", [InstallmentController::class, 'delete']);
+
+        $g->post("/months/$ym/debts", [DebtController::class, 'create']);
+        $g->get("/debts/$id", [DebtController::class, 'show']);
+        $g->post("/debts/$id", [DebtController::class, 'update']);
+        $g->post("/debts/$id/pay", [DebtController::class, 'pay']);
+        $g->post("/debts/$id/delete", [DebtController::class, 'delete']);
 
         $g->get('/years/{year:20\d{2}}', [YearController::class, 'show']);
         $g->get('/years/{year:20\d{2}}/trends', [YearController::class, 'trends']);

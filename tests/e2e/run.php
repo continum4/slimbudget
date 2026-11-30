@@ -129,6 +129,53 @@ $plan = $id("SELECT id FROM installment_plans WHERE concept='Test plan'");
 $check('plan range', $admin->post("/installments/$plan", ['card_id' => 1, 'concept' => 'Test plan', 'total_amount' => '1200', 'installments' => 6, 'start_month' => $next, 'end_month' => $ym])->sees('cannot be before'));
 $admin->post("/installments/$plan/delete");
 
+// Supplier debts: paid in free amounts until a due date
+$debtCategory = $id("SELECT id FROM categories WHERE name='Credit card'");
+$estimate = static function () use ($db, $ym, $debtCategory): float {
+    foreach ((new App\Services\Budget($db))->summary($ym)['groups'] as $group) {
+        foreach ($group['categories'] as $category) {
+            if ((int) $category['category_id'] === $debtCategory) {
+                return $category['estimated'];
+            }
+        }
+    }
+    return 0.0;
+};
+$before = $estimate();
+$debtFields = ['concept' => 'Test stock', 'supplier' => 'Test supplier', 'category_id' => $debtCategory, 'total_amount' => '900', 'purchased_on' => Month::date($ym, 1)];
+$check('debt due date', $admin->post("/months/$ym/debts", $debtFields + ['due_on' => Month::date(Month::add($ym, -1), 1)])->sees('The due date cannot be before the purchase.'));
+$admin->post("/months/$ym/debts", $debtFields + ['due_on' => '']);
+$debt = $id("SELECT id FROM debts WHERE concept='Test stock'");
+$check('debt defaults to three months', $db->value('SELECT due_on FROM debts WHERE id=?', [$debt]) === Month::date(Month::add($ym, 3), 1));
+$check('debt is listed', $admin->get("/months/$ym/installments")->sees('Supplier debts') && $admin->sees('Test stock'));
+$check('debt sets aside its share', abs($estimate() - $before - 225) < 0.005, [$before, $estimate()]);
+$check('debt is due this month', $admin->get("/months/$ym")->sees("/debts/$debt"));
+$check('payment over the balance', $admin->post("/debts/$debt/pay", ['spent_on' => Month::date($ym, 2), 'description' => 'Payment', 'payment' => '901', 'person_id' => 1, 'card_id' => ''])->sees('cannot be more than the balance'));
+$admin->post("/debts/$debt/pay", ['spent_on' => Month::date($ym, 2), 'description' => 'Payment', 'payment' => '300', 'person_id' => 1, 'card_id' => '']);
+$check('payment is an expense of the debt category', $admin->sees('Payment recorded in') && $id('SELECT COUNT(*) FROM expenses WHERE debt_id=? AND category_id=? AND amount=300', [$debt, $debtCategory]) === 1);
+$check('payment lowers the balance', $admin->get("/debts/$debt")->sees('Partial') && $admin->sees('600.00'));
+$check('estimate keeps the share of the month', abs($estimate() - $before - 225) < 0.005);
+$payment = $id('SELECT id FROM expenses WHERE debt_id=?', [$debt]);
+$otherCategory = $id('SELECT id FROM categories WHERE active=1 AND id<>? ORDER BY id LIMIT 1', [$debtCategory]);
+$paymentFields = ['spent_on' => Month::date($ym, 2), 'description' => 'Payment', 'category_id' => $debtCategory, 'person_id' => 1, 'amount' => '300', 'card_id' => '', 'merchant' => ''];
+$check('payment keeps the debt category', $admin->post("/expenses/$payment", ['category_id' => $otherCategory] + $paymentFields)->sees('stays in the debt') && $id('SELECT category_id FROM expenses WHERE id=?', [$payment]) === $debtCategory);
+$check('edited payment over the debt', $admin->post("/expenses/$payment", ['amount' => '901'] + $paymentFields)->sees('cannot be more than the balance'));
+$admin->post("/expenses/$payment", ['amount' => '900'] + $paymentFields);
+$check('edited payment up to the debt', $id('SELECT amount FROM expenses WHERE id=?', [$payment]) === 900);
+$admin->post("/expenses/$payment", $paymentFields);
+$debtEdit = ['due_on' => $db->value('SELECT due_on FROM debts WHERE id=?', [$debt]), 'note' => ''] + $debtFields;
+$admin->post("/debts/$debt", ['category_id' => $otherCategory] + $debtEdit);
+$check('payments follow the debt category', $id('SELECT category_id FROM expenses WHERE id=?', [$payment]) === $otherCategory);
+$admin->post("/debts/$debt", $debtEdit);
+$db->run('UPDATE categories SET active=0 WHERE id=?', [$debtCategory]);
+$check('inactive category keeps its debt share', abs($estimate() - $before - 225) < 0.005);
+$db->run('UPDATE categories SET active=1 WHERE id=?', [$debtCategory]);
+$failed = $admin->post("/months/$ym/debts", ['_form' => 'debt', 'concept' => 'Test form', 'category_id' => '', 'total_amount' => '50', 'purchased_on' => Month::date($ym, 1), 'due_on' => '']);
+$check('failed debt reopens its form only', $failed->sees('id="new-debt" open') && $failed->sees('id="debt_concept" name="concept" maxlength="120" value="Test form"') && !$failed->sees('id="concept" name="concept" maxlength="120" value="Test form"'));
+$admin->post("/debts/$debt/delete");
+$check('deleting a debt keeps its payments', $id("SELECT COUNT(*) FROM debts WHERE concept='Test stock'") === 0 && $id("SELECT COUNT(*) FROM expenses WHERE description='Payment' AND amount=300 AND debt_id IS NULL") === 1);
+$db->run("DELETE FROM expenses WHERE description='Payment' AND amount=300 AND debt_id IS NULL");
+
 // Estimates, incomes and totals
 $before = $db->all('SELECT category_id, mode, amount FROM estimates e JOIN months m ON m.id=e.month_id WHERE m.ym=? ORDER BY 1', [$ym]);
 $lines = [];

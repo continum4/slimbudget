@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Services\Input;
 use App\Services\Month;
+use App\Services\ValidationError;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Exception\HttpNotFoundException;
@@ -135,12 +136,30 @@ final class ExpenseController extends Controller
         $this->requireOwner($request, $expense);
         return $this->attempt($request, $response, "/expenses/{$expense['id']}", function (Input $in) use ($request, $expense): string {
             $fields = $this->fields($in) + ['needs_review' => $in->checkbox('needs_review')];
+            if ($expense['debt_id'] !== null) {
+                $this->checkDebtPayment((int) $expense['debt_id'], (int) $expense['id'], $fields);
+            }
             // The month follows the date only when it changes: a bill can be paid on another month's date
             $monthId = $fields['spent_on'] === $expense['spent_on'] ? (int) $expense['month_id'] : $this->openMonth($request, substr($fields['spent_on'], 0, 7));
             $this->db->update('expenses', (int) $expense['id'], $fields + ['month_id' => $monthId]);
             $this->notice('good', 'expenses.updated');
             return '/months/' . $this->db->value('SELECT ym FROM months WHERE id=?', [$monthId]) . '/expenses';
         });
+    }
+
+    /** A debt payment keeps the debt's category and cannot take the debt past its total. */
+    private function checkDebtPayment(int $debtId, int $expenseId, array $fields): void
+    {
+        $debt = $this->budget->lockDebt($debtId, $expenseId);
+        if ($debt === null) {
+            return;
+        }
+        if ((int) $fields['category_id'] !== (int) $debt['category_id']) {
+            throw new ValidationError($this->t('debts.keep_category', ['concept' => $debt['concept']]));
+        }
+        if ((float) $fields['amount'] > $debt['balance']) {
+            throw new ValidationError($this->t('debts.over_balance', ['balance' => $this->money->format($debt['balance'])]));
+        }
     }
 
     public function delete(Request $request, Response $response, array $args): Response

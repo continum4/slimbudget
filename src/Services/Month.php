@@ -20,6 +20,14 @@ final class Month
         return (new \DateTimeImmutable("$ym-01"))->modify(sprintf('%+d months', $n))->format('Y-m');
     }
 
+    /** Months from $from to $to: 1 for the next month, negative if $to comes first. */
+    public static function diff(string $from, string $to): int
+    {
+        [$y1, $m1] = array_map('intval', explode('-', $from));
+        [$y2, $m2] = array_map('intval', explode('-', $to));
+        return ($y2 - $y1) * 12 + $m2 - $m1;
+    }
+
     /** Date for a day of the month, clamped to its length. */
     public static function date(string $ym, int $day): string
     {
