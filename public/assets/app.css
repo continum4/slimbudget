@@ -271,6 +271,7 @@
   .compare dt { color: var(--ink-2); } .compare dd { margin: 0; } .compare > div:last-child :is(dt, .num) { color: var(--ink); font-weight: 600; }
   @media (width < 30rem) { .compare > div { grid-template-columns: 1fr auto; gap: .2rem var(--space-3); } .compare .rail { grid-column: 1 / -1; grid-row: 2; } }
 
+  .main-column { display: grid; gap: var(--space-5); min-inline-size: 0; }
   .main-aside { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr); align-items: start; }
   .aside { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start; }
   @media (width >= 64rem) { .main-aside { grid-template-columns: minmax(0, 1fr) 22rem; } .aside { grid-template-columns: minmax(0, 1fr); } }
