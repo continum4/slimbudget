@@ -11,7 +11,7 @@ A small self-hosted household budget, built with Slim 4, Twig and PDO. No fronte
 - **Supplier debts:** a purchase paid in any amounts before a due date. Each payment is an expense, and the balance is split over the months left to suggest how much to set aside.
 - **Card payments:** what each card will charge next month, by closing day, without counting any purchase twice.
 - **Trends:** typical month, where spending goes up or down, and what changed, by group and category.
-- **Two roles:** admins manage everything; members record, read and change only the expenses they recorded.
+- **Two roles:** admins manage everything. Members do the day-to-day recording: expenses, bill payments, installment plans and supplier debts. They change only the expenses they recorded, and leave incomes, estimates, catalogs, users and settings to admins.
 - **Two-step verification**, with any authenticator app and recovery codes.
 - **Any language and currency:** both come from JSON files. English and Spanish included.
 - Works on phones, follows the system's dark mode.
