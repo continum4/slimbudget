@@ -8,9 +8,10 @@
 <section class="card"><h2>{{ t('bills.count', {count: bills|length}) }}</h2>
   {% set looks = {paid: ['good', '✓'], partial: ['warn', '◔'], pending: ['warn', '○'], overdue: ['critical', '▲'], no_charge: ['idle', '○']} %}
   <div class="table-box"><table class="ledger"><caption class="visually-hidden">{{ t('bills.title') }}</caption><thead><tr><th scope="col">{{ t('bills.due') }}</th><th scope="col">{{ t('bills.bill') }}</th><th scope="col">{{ t('app.status') }}</th><th scope="col" class="num">{{ t('bills.paid_amount') }}</th><th scope="col" class="num">{{ t('bills.remaining') }}</th><th scope="col" class="num">{{ t('fields.amount') }}</th></tr></thead><tbody>
-  {% for b in bills %}{% set secondary = 'num secondary' ~ (b.status != 'partial' ? ' redundant') %}<tr><td class="date">{{ b.due_on|day }}</td><th scope="row"><a href="/bills/{{ b.id }}">{{ b.name }}</a>{% if b.group_name %} <small>{{ t('bills.whole_group', {group: b.group_name}) }}</small>{% endif %}</th>
+  {% for b in bills %}{% set secondary = 'num secondary' ~ (b.paid > 0 and b.remaining > 0 ? '' : ' redundant') %}<tr><td class="date">{{ b.due_on|day }}</td><th scope="row"><a href="/bills/{{ b.id }}">{{ b.name }}</a>{% if b.group_name %} <small>{{ t('bills.whole_group', {group: b.group_name}) }}</small>{% endif %}</th>
     <td><span class="pill {{ looks[b.status][0] }}"><span aria-hidden="true">{{ looks[b.status][1] }}</span> {{ t('bills.statuses.' ~ b.status) }}</span></td><td data-t="{{ t('bills.paid_amount') }}" class="{{ secondary }}">{{ b.paid|money }}</td><td data-t="{{ t('bills.remaining') }}" class="{{ secondary }}">{{ b.remaining|money }}</td><td class="num">{{ b.amount|money }}</td></tr>
   {% else %}<tr><td colspan="6">{{ t(open ? 'bills.empty' : 'bills.not_open') }}</td></tr>{% endfor %}
   </tbody></table></div>
+  <p class="note">{{ t('bills.link_hint', {record: t('bills.record'), add: t('nav.add_expense')}) }}</p>
 </section>
 {% endblock %}
