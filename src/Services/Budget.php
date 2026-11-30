@@ -189,8 +189,8 @@ final class Budget
             $bill['status'] = match (true) {
                 (float) $bill['amount'] == 0 => 'no_charge',
                 $bill['remaining'] == 0 => 'paid',
-                $bill['paid'] > 0 => 'partial',
                 $bill['due_on'] < date('Y-m-d') => 'overdue',
+                $bill['paid'] > 0 => 'partial',
                 default => 'pending',
             };
         }

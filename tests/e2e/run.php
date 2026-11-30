@@ -116,6 +116,11 @@ $pending = $id("SELECT b.id FROM bills b JOIN months m ON m.id=b.month_id WHERE 
 $admin->get("/bills/$pending");
 $admin->post("/bills/$pending/pay", ['spent_on' => Month::date($next, 20), 'description' => 'Music', 'category_id' => $id("SELECT id FROM categories WHERE name='Music'"), 'person_id' => 1, 'payment' => '5', 'card_id' => '']);
 $check('partial payment', $admin->sees('Payment recorded: Music.') && $admin->sees('Partial'));
+$dueOn = $db->value('SELECT due_on FROM bills WHERE id=?', [$pending]);
+$db->run('UPDATE bills SET due_on=? WHERE id=?', [date('Y-m-d', strtotime('-1 day')), $pending]);
+$status = static fn (): string => array_column((new App\Services\Budget($db))->bills($next), 'status', 'id')[$pending];
+$check('partly paid and past due is overdue', $status() === 'overdue' && $admin->get("/months/$next/bills")->sees('Overdue') && $admin->sees('open it and use “Record payment”'));
+$db->run('UPDATE bills SET due_on=? WHERE id=?', [$dueOn, $pending]);
 $check('group bill cannot be paid by hand', $admin->post("/bills/$groupBill/pay", ['payment' => '5'])->sees('calculated from the expenses of its group'));
 $check('bill due date stays in its month', $admin->post("/bills/$pending", ['amount' => '5', 'due_on' => Month::date(Month::add($next, 1), 2), 'unlinked_payment' => '0'])->sees('must be in') && $db->value('SELECT due_on FROM bills WHERE id=?', [$pending]) !== Month::date(Month::add($next, 1), 2));
 $admin->post("/bills/$pending", ['amount' => '5', 'due_on' => Month::date($next, 21), 'unlinked_payment' => '0']);
