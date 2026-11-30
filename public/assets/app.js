@@ -6,6 +6,8 @@ const topbar = document.querySelector('.topbar');
 if (topbar) {
   const row = topbar.querySelector('.topbar-row');
   const menu = document.getElementById('menu');
+  // Inline, the account section folds behind the user's name; collapsed, it is part of the menu
+  const account = document.getElementById('account-menu');
   let lastWidth = 0;
   const measure = () => {
     const width = row.clientWidth;
@@ -16,9 +18,11 @@ if (topbar) {
     const wasOpen = !inline && menu.matches(':popover-open');
     topbar.classList.add('is-measuring', 'is-wide');
     menu.removeAttribute('popover');
+    account.setAttribute('popover', 'auto');
     const fits = row.scrollWidth <= row.clientWidth;
     topbar.classList.toggle('is-wide', fits);
     if (!fits) {
+      account.removeAttribute('popover');
       menu.setAttribute('popover', 'auto');
       if (wasOpen) menu.showPopover();
     }
