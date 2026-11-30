@@ -62,6 +62,12 @@ final class Budget
     public function summary(string $ym): array
     {
         $id = (int) ($this->month($ym)['id'] ?? 0);
+        $debts = [];
+        foreach ($this->debts($ym) as $debt) {
+            $debts[$debt['category_id']] = ($debts[$debt['category_id']] ?? 0.0) + $debt['share'];
+        }
+        // A category with a debt to set aside stays listed even if it was deactivated
+        $withDebt = implode(',', array_map('intval', array_keys(array_filter($debts))));
         $rows = $this->db->all(
             "SELECT g.id group_id, g.name group_name, c.id category_id, c.name, COALESCE(e.mode, c.mode) mode,
                     COALESCE(x.paid, 0) paid,
@@ -76,14 +82,15 @@ final class Budget
              LEFT JOIN (SELECT k.category_id, SUM(p.total_amount / p.installments) installment
                         FROM installment_plans p JOIN cards k ON k.id = p.card_id
                         WHERE p.start_month <= ? AND p.end_month >= ? GROUP BY k.category_id) d ON d.category_id = c.id
-             WHERE c.active = 1 OR e.category_id IS NOT NULL OR x.paid IS NOT NULL
+             WHERE c.active = 1 OR e.category_id IS NOT NULL OR x.paid IS NOT NULL" . ($withDebt !== '' ? " OR c.id IN ($withDebt)" : '') . "
              ORDER BY g.name, c.name",
             [$id, $id, $ym, $ym]
         );
         $groups = [];
         $estimated = $paid = 0.0;
         foreach ($rows as $row) {
-            $row['estimated'] = round((float) $row['estimated'], 2);
+            // Supplier debts budget what to set aside this month in the categories that follow installments
+            $row['estimated'] = round((float) $row['estimated'] + ($row['mode'] === 'installments' ? $debts[$row['category_id']] ?? 0.0 : 0.0), 2);
             $row['paid'] = round((float) $row['paid'], 2);
             $key = $row['group_id'];
             $groups[$key] ??= ['id' => $key, 'name' => $row['group_name'], 'categories' => [], 'estimated' => 0.0, 'paid' => 0.0];
@@ -180,6 +187,85 @@ final class Budget
         );
     }
 
+    /** Supplier debts with what was paid, the balance, its status and what to set aside in $ym. */
+    public function debts(string $ym): array
+    {
+        $current = Month::current();
+        $paid = [];
+        $rows = $this->db->all(
+            'SELECT x.debt_id, m.ym, SUM(x.amount) amount FROM expenses x JOIN months m ON m.id = x.month_id
+             WHERE x.debt_id IS NOT NULL GROUP BY x.debt_id, m.ym'
+        );
+        foreach ($rows as $row) {
+            $paid[$row['debt_id']][$row['ym']] = (float) $row['amount'];
+        }
+        $debts = $this->db->all('SELECT d.*, c.name category FROM debts d JOIN categories c ON c.id = d.category_id ORDER BY d.due_on, d.concept');
+        foreach ($debts as &$debt) {
+            $payments = $paid[$debt['id']] ?? [];
+            $total = (float) $debt['total_amount'];
+            $plan = self::debtPlan($total, substr($debt['purchased_on'], 0, 7), substr($debt['due_on'], 0, 7), $payments, $current);
+            $debt['plan'] = $plan;
+            $debt['paid'] = round(array_sum($payments), 2);
+            $debt['balance'] = round(max(0, $total - $debt['paid']), 2);
+            $debt['share'] = $plan[$ym] ?? 0.0;
+            $debt['pending'] = round(max(0, min($debt['balance'], $debt['share'] - ($payments[$ym] ?? 0.0))), 2);
+            // Past months: what was really left. From now on: what the suggested amounts leave
+            $debt['balance_after'] = round($ym < $current
+                ? max(0, $total - array_sum(array_filter($payments, static fn (string $m): bool => $m <= $ym, ARRAY_FILTER_USE_KEY)))
+                : array_sum(array_filter($plan, static fn (string $m): bool => $m > $ym, ARRAY_FILTER_USE_KEY)), 2);
+            $debt['status'] = match (true) {
+                $debt['balance'] == 0 => 'paid',
+                $debt['due_on'] < date('Y-m-d') => 'overdue',
+                $debt['paid'] > 0 => 'partial',
+                default => 'pending',
+            };
+        }
+        return $debts;
+    }
+
+    /**
+     * What to set aside each month for a debt paid in free amounts. Months before $current count what was really paid,
+     * so the plan never adds up to more than the debt. From $current on, the balance not yet paid nor already recorded
+     * for a later month is split evenly over the months left up to the due month, or asked all at once past due.
+     *
+     * @param array<string,float> $paid payments by month, inside or outside the purchase–due window
+     * @return array<string,float> amount by month, from the first purchase or payment month to the last of due, $current or payments
+     */
+    public static function debtPlan(float $total, string $first, string $due, array $paid, string $current): array
+    {
+        ksort($paid);
+        $months = array_keys($paid);
+        $from = min($first, $months[0] ?? $first);
+        $to = max($due, $current, end($months) ?: $due);
+        $balance = $total - array_sum(array_filter($paid, static fn (string $m): bool => $m < $current, ARRAY_FILTER_USE_KEY));
+        $plan = [];
+        for ($m = $from; $m <= $to; $m = Month::add($m, 1)) {
+            if ($m < $current) {
+                $plan[$m] = round($paid[$m] ?? 0.0, 2);
+                continue;
+            }
+            $later = array_sum(array_filter($paid, static fn (string $k): bool => $k > $m, ARRAY_FILTER_USE_KEY));
+            $share = max(0.0, $balance - $later) / max(1, Month::diff($m, $due) + 1);
+            $plan[$m] = round($share, 2);
+            $balance -= max($paid[$m] ?? 0.0, $share);
+        }
+        return $plan;
+    }
+
+    /**
+     * Locks a debt until the transaction ends and returns it with its balance, leaving out one payment when it is being edited.
+     * Call it inside a transaction so two payments at once cannot both fit in the same balance.
+     */
+    public function lockDebt(int $id, int $exceptExpense = 0): ?array
+    {
+        $debt = $this->db->row('SELECT * FROM debts WHERE id=? FOR UPDATE', [$id]);
+        if ($debt !== null) {
+            $paid = (float) $this->db->value('SELECT COALESCE(SUM(amount),0) FROM expenses WHERE debt_id=? AND id<>?', [$id, $exceptExpense]);
+            $debt['balance'] = round(max(0, (float) $debt['total_amount'] - $paid), 2);
+        }
+        return $debt;
+    }
+
     /**
      * What each card charges in $ym: regular purchases of its statement plus the installments of the month.
      * Informative only: purchases already count as expenses, and installments as debt.
@@ -210,16 +296,17 @@ final class Budget
         return $list;
     }
 
-    /** Sum of active installments per month, starting at $ym. */
+    /** Sum of active installments, and of what to set aside for supplier debts, per month starting at $ym. */
     public function projection(string $ym, int $months = 18): array
     {
+        $plans = array_column($this->debts($ym), 'plan');
         $list = [];
         for ($i = 0; $i < $months; $i++) {
             $month = Month::add($ym, $i);
             $list[] = ['ym' => $month, 'amount' => (float) $this->db->value(
                 'SELECT COALESCE(ROUND(SUM(total_amount/installments),2),0) FROM installment_plans WHERE start_month<=? AND end_month>=?',
                 [$month, $month]
-            )];
+            ), 'debts' => round(array_sum(array_map(static fn (array $plan): float => $plan[$month] ?? 0.0, $plans)), 2)];
         }
         return $list;
     }

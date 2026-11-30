@@ -45,9 +45,10 @@
   </section>
   <div class="aside">
     <section class="card"><h2>{{ t('bills.due_soon') }}</h2>
-      {% if due %}<table><caption class="visually-hidden">{{ t('bills.due_soon') }}</caption><thead><tr><th scope="col">{{ t('bills.bill') }}</th><th scope="col">{{ t('bills.due') }}</th><th scope="col" class="num">{{ t('bills.remaining') }}</th></tr></thead><tbody>
+      {% if due or debts_due %}<table><caption class="visually-hidden">{{ t('bills.due_soon') }}</caption><thead><tr><th scope="col">{{ t('bills.bill') }}</th><th scope="col">{{ t('bills.due') }}</th><th scope="col" class="num">{{ t('bills.remaining') }}</th></tr></thead><tbody>
         {% for b in due %}<tr><th scope="row"><a href="/bills/{{ b.id }}">{{ b.name }}</a>{% if b.status == 'overdue' %} <span class="pill critical"><span aria-hidden="true">▲</span> {{ t('bills.statuses.overdue') }}</span>{% endif %}</th><td class="date">{{ b.due_on|day }}</td><td class="num">{{ b.remaining|money }}</td></tr>{% endfor %}
-      </tbody><tfoot><tr><th scope="row" colspan="2">{{ t('app.total') }}</th><td class="num">{{ due|reduce((a, b) => a + b.remaining, 0)|money }}</td></tr></tfoot></table>{% else %}<p>{{ t('bills.all_paid') }}</p>{% endif %}
+        {% for d in debts_due %}<tr><th scope="row"><a href="/debts/{{ d.id }}">{{ d.concept }}</a>{% if d.status == 'overdue' %} <span class="pill critical"><span aria-hidden="true">▲</span> {{ t('bills.statuses.overdue') }}</span>{% endif %} <small>{{ t('debts.of_balance', {balance: d.balance|money}) }}</small></th><td class="date">{{ d.due_on|day }}</td><td class="num">{{ d.pending|money }}</td></tr>{% endfor %}
+      </tbody><tfoot><tr><th scope="row" colspan="2">{{ t('app.total') }}</th><td class="num">{{ (due|reduce((a, b) => a + b.remaining, 0) + debts_due|reduce((a, d) => a + d.pending, 0))|money }}</td></tr></tfoot></table>{% else %}<p>{{ t('bills.all_paid') }}</p>{% endif %}
     </section>
     {% if statements or next_total %}<section class="card"><h2>{{ t('statements.title') }}</h2>
       {% if statements %}<table><caption class="visually-hidden">{{ t('statements.to_pay_in', {month: ym|month}) }}</caption><thead><tr><th scope="col">{{ t('fields.card') }}</th><th scope="col" class="num">{{ t('statements.to_pay') }}</th></tr></thead><tbody>

@@ -39,9 +39,9 @@
 </fieldset>
 {% endmacro %}
 
-{% macro amount(name, label, value, required = true) %}
-<div class="field"><label for="{{ name }}">{{ label }}</label>
-  <input id="{{ name }}" name="{{ name }}" inputmode="decimal" autocomplete="off" pattern="{{ amount_pattern() }}" data-example="{{ amount_example() }}" value="{{ value }}"{% if required %} required{% endif %}></div>
+{% macro amount(name, label, value, required = true, id = null) %}
+<div class="field"><label for="{{ id ?? name }}">{{ label }}</label>
+  <input id="{{ id ?? name }}" name="{{ name }}" inputmode="decimal" autocomplete="off" pattern="{{ amount_pattern() }}" data-example="{{ amount_example() }}" value="{{ value }}"{% if required %} required{% endif %}></div>
 {% endmacro %}
 
 {% macro merchants(list) %}<datalist id="merchants">{% for m in list %}<option value="{{ m }}">{% endfor %}</datalist>{% endmacro %}

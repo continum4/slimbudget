@@ -61,7 +61,8 @@ $container = new Container([
         $env->addFunction(new TwigFunction('amount_pattern', static fn (): string => $money()->pattern()));
         $env->addFunction(new TwigFunction('amount_example', static fn (): string => $money()->example()));
         $env->addFunction(new TwigFunction('csrf', static fn (): string => '<input type="hidden" name="_csrf" value="' . htmlspecialchars($_SESSION['csrf'] ?? '') . '">', ['is_safe' => ['html']]));
-        $env->addFunction(new TwigFunction('old', static fn (string $key, mixed $default = ''): mixed => $_SESSION['old_now'][$key] ?? $default));
+        // With $form, only the values sent by that form: pages with two forms sharing field names
+        $env->addFunction(new TwigFunction('old', static fn (string $key, mixed $default = '', ?string $form = null): mixed => ($form === null || ($_SESSION['old_now']['_form'] ?? null) === $form) ? ($_SESSION['old_now'][$key] ?? $default) : $default));
         $env->addFunction(new TwigFunction('month_add', Month::add(...)));
         $env->addFunction(new TwigFunction('asset', static fn (string $file): string => "/assets/$file?v=" . @filemtime("$root/public/assets/$file")));
         return $twig;
