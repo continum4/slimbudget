@@ -83,6 +83,22 @@ final class SecurityTest extends TestCase
         $this->assertSame('10.0.0.1', $ip('10.0.0.1', 'garbage', ['10.0.0.1']));
     }
 
+    public function testTrustedProxiesCanBeRanges(): void
+    {
+        $ip = static function (string $remote, array $trusted): string {
+            $request = (new ServerRequestFactory())->createServerRequest('GET', '/', ['REMOTE_ADDR' => $remote]);
+            return (new ClientIp($trusted))->of($request->withHeader('X-Forwarded-For', '198.51.100.1'));
+        };
+        $this->assertSame('198.51.100.1', $ip('10.20.30.40', ['10.0.0.0/8']));
+        $this->assertSame('198.51.100.1', $ip('173.245.63.255', ['173.245.48.0/20']), 'last address of the range');
+        $this->assertSame('173.245.64.0', $ip('173.245.64.0', ['173.245.48.0/20']), 'just outside');
+        $this->assertSame('198.51.100.1', $ip('2400:cb00:12::1', ['2400:cb00::/32']));
+        $this->assertSame('2400:cb01::1', $ip('2400:cb01::1', ['2400:cb00::/32']));
+        $this->assertSame('198.51.100.1', $ip('2001:db8::1', ['2001:0db8:0000::1']), 'same address written another way');
+        $this->assertSame('10.0.0.1', $ip('10.0.0.1', ['::/0']), 'an IPv6 range never covers IPv4');
+        $this->assertSame('10.0.0.1', $ip('10.0.0.1', ['10.0.0.0/33', 'garbage', '10.0.0.0/x']), 'invalid entries are ignored');
+    }
+
     public function testIpv6CountsByNetwork(): void
     {
         $this->assertSame(Throttle::network('2001:db8:1:2::1'), Throttle::network('2001:db8:1:2:ffff::9'));

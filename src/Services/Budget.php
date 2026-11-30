@@ -12,6 +12,29 @@ final class Budget
     {
     }
 
+    /**
+     * Installment of a plan in one month: equal payments rounded to cents, and the last month takes what rounding left,
+     * so the payments add up to the total. installmentSql() is the same rule for the queries.
+     */
+    public static function installment(float $total, int $count, bool $last): float
+    {
+        $regular = round($total / $count, 2);
+        return $last ? round($total - $regular * ($count - 1), 2) : $regular;
+    }
+
+    /** What is left to pay of a plan after $left payments remain. */
+    public static function planBalance(float $total, int $count, int $left): float
+    {
+        return $left > 0 ? round($total - round($total / $count, 2) * ($count - $left), 2) : 0.0;
+    }
+
+    /** SQL for installment() of plan alias $p in the month given by the placeholder or column $month. */
+    private static function installmentSql(string $p, string $month): string
+    {
+        $regular = "ROUND($p.total_amount / $p.installments, 2)";
+        return "IF($month = $p.end_month, $p.total_amount - $regular * ($p.installments - 1), $regular)";
+    }
+
     public function month(string $ym): ?array
     {
         return $this->db->row('SELECT * FROM months WHERE ym=?', [$ym]);
@@ -79,12 +102,12 @@ final class Budget
              JOIN category_groups g ON g.id = c.group_id
              LEFT JOIN estimates e ON e.category_id = c.id AND e.month_id = ?
              LEFT JOIN (SELECT category_id, SUM(amount) paid FROM expenses WHERE month_id = ? GROUP BY category_id) x ON x.category_id = c.id
-             LEFT JOIN (SELECT k.category_id, SUM(p.total_amount / p.installments) installment
+             LEFT JOIN (SELECT k.category_id, SUM(" . self::installmentSql('p', '?') . ") installment
                         FROM installment_plans p JOIN cards k ON k.id = p.card_id
                         WHERE p.start_month <= ? AND p.end_month >= ? GROUP BY k.category_id) d ON d.category_id = c.id
              WHERE c.active = 1 OR e.category_id IS NOT NULL OR x.paid IS NOT NULL" . ($withDebt !== '' ? " OR c.id IN ($withDebt)" : '') . "
              ORDER BY g.name, c.name",
-            [$id, $id, $ym, $ym]
+            [$id, $id, $ym, $ym, $ym]
         );
         $groups = [];
         $estimated = $paid = 0.0;
@@ -147,17 +170,18 @@ final class Budget
         return ['level' => $over ? 'critical' : 'good', 'icon' => $over ? '▲' : '✓', 'key' => 'used', 'percent' => number_format($percent, $decimals)];
     }
 
-    public function bills(string $ym): array
+    /** Bills of $ym with what was paid and their status; with $only, just that bill (if it is in $ym). */
+    public function bills(string $ym, ?int $only = null): array
     {
         $rows = $this->db->all(
-            'SELECT b.*, c.name category, g.name group_name,
+            'SELECT b.*, m.ym, c.name category, g.name group_name,
                     COALESCE((SELECT SUM(x.amount) FROM expenses x WHERE x.bill_id = b.id), 0) linked,
                     CASE WHEN b.group_id IS NULL THEN 0 ELSE COALESCE((SELECT SUM(x.amount) FROM expenses x JOIN categories k ON k.id = x.category_id
                          WHERE x.month_id = b.month_id AND k.group_id = b.group_id), 0) END group_spent
              FROM bills b JOIN months m ON m.id = b.month_id
              LEFT JOIN categories c ON c.id = b.category_id LEFT JOIN category_groups g ON g.id = b.group_id
-             WHERE m.ym = ? ORDER BY b.due_on, b.name',
-            [$ym]
+             WHERE m.ym = ?' . ($only !== null ? ' AND b.id = ?' : '') . ' ORDER BY b.due_on, b.name',
+            $only !== null ? [$ym, $only] : [$ym]
         );
         foreach ($rows as &$bill) {
             $bill['paid'] = round($bill['group_id'] ? (float) $bill['group_spent'] : (float) $bill['linked'] + (float) $bill['unlinked_payment'], 2);
@@ -176,7 +200,7 @@ final class Budget
     /** Installment plans; "left" counts the payments after $ym. */
     public function plans(string $ym): array
     {
-        return $this->db->all(
+        $plans = $this->db->all(
             "SELECT p.*, k.name card, ROUND(p.total_amount / p.installments, 2) installment,
                     (p.start_month <= ? AND p.end_month >= ?) active_now,
                     CASE WHEN p.settled = 1 THEN 0
@@ -185,21 +209,29 @@ final class Budget
              ORDER BY p.end_month, k.name, p.concept",
             [$ym, $ym, $ym]
         );
+        foreach ($plans as &$plan) {
+            $plan['balance'] = self::planBalance((float) $plan['total_amount'], (int) $plan['installments'], (int) $plan['left_count']);
+        }
+        return $plans;
     }
 
-    /** Supplier debts with what was paid, the balance, its status and what to set aside in $ym. */
-    public function debts(string $ym): array
+    /** Supplier debts with what was paid, the balance, its status and what to set aside in $ym; with $only, just that debt. */
+    public function debts(string $ym, ?int $only = null): array
     {
         $current = Month::current();
         $paid = [];
         $rows = $this->db->all(
             'SELECT x.debt_id, m.ym, SUM(x.amount) amount FROM expenses x JOIN months m ON m.id = x.month_id
-             WHERE x.debt_id IS NOT NULL GROUP BY x.debt_id, m.ym'
+             WHERE ' . ($only !== null ? 'x.debt_id = ?' : 'x.debt_id IS NOT NULL') . ' GROUP BY x.debt_id, m.ym',
+            $only !== null ? [$only] : []
         );
         foreach ($rows as $row) {
             $paid[$row['debt_id']][$row['ym']] = (float) $row['amount'];
         }
-        $debts = $this->db->all('SELECT d.*, c.name category FROM debts d JOIN categories c ON c.id = d.category_id ORDER BY d.due_on, d.concept');
+        $debts = $this->db->all(
+            'SELECT d.*, c.name category FROM debts d JOIN categories c ON c.id = d.category_id' . ($only !== null ? ' WHERE d.id = ?' : '') . ' ORDER BY d.due_on, d.concept',
+            $only !== null ? [$only] : []
+        );
         foreach ($debts as &$debt) {
             $payments = $paid[$debt['id']] ?? [];
             $total = (float) $debt['total_amount'];
@@ -274,6 +306,7 @@ final class Budget
         $debt = $this->db->row('SELECT * FROM debts WHERE id=? FOR UPDATE', [$id]);
         if ($debt !== null) {
             $paid = (float) $this->db->value('SELECT COALESCE(SUM(amount),0) FROM expenses WHERE debt_id=? AND id<>?', [$id, $exceptExpense]);
+            $debt['paid'] = round($paid, 2);
             $debt['balance'] = round(max(0, (float) $debt['total_amount'] - $paid), 2);
         }
         return $debt;
@@ -294,8 +327,8 @@ final class Budget
             $period = (new CardCycles($cycles[$card['id']] ?? []))->period($ym);
             $regular = $period ? round((float) $this->db->value('SELECT COALESCE(SUM(amount),0) FROM expenses WHERE card_id=? AND spent_on BETWEEN ? AND ?', [$card['id'], $period['from'], $period['to']]), 2) : 0.0;
             $installments = round((float) $this->db->value(
-                'SELECT COALESCE(SUM(total_amount/installments),0) FROM installment_plans WHERE card_id=? AND start_month<=? AND end_month>=?',
-                [$card['id'], $ym, $ym]
+                'SELECT COALESCE(SUM(' . self::installmentSql('p', '?') . '),0) FROM installment_plans p WHERE p.card_id=? AND p.start_month<=? AND p.end_month>=?',
+                [$ym, $card['id'], $ym, $ym]
             ), 2);
             if ($regular == 0 && $installments == 0) {
                 continue;
@@ -317,8 +350,8 @@ final class Budget
         for ($i = 0; $i < $months; $i++) {
             $month = Month::add($ym, $i);
             $list[] = ['ym' => $month, 'amount' => (float) $this->db->value(
-                'SELECT COALESCE(ROUND(SUM(total_amount/installments),2),0) FROM installment_plans WHERE start_month<=? AND end_month>=?',
-                [$month, $month]
+                'SELECT COALESCE(SUM(' . self::installmentSql('p', '?') . '),0) FROM installment_plans p WHERE p.start_month<=? AND p.end_month>=?',
+                [$month, $month, $month]
             ), 'debts' => round(array_sum(array_map(static fn (array $plan): float => $plan[$month] ?? 0.0, $plans)), 2)];
         }
         return $list;
