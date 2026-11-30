@@ -33,12 +33,7 @@ final class BillController extends Controller
     {
         $row = $this->find($request, 'bills', $id);
         $ym = (string) $this->db->value('SELECT ym FROM months WHERE id=?', [$row['month_id']]);
-        foreach ($this->budget->bills($ym) as $bill) {
-            if ((int) $bill['id'] === (int) $row['id']) {
-                return $bill + ['ym' => $ym];
-            }
-        }
-        throw new HttpNotFoundException($request);
+        return $this->budget->bills($ym, (int) $row['id'])[0] ?? throw new HttpNotFoundException($request);
     }
 
     public function show(Request $request, Response $response, array $args): Response
@@ -55,9 +50,14 @@ final class BillController extends Controller
     {
         $bill = $this->bill($request, $args['id']);
         return $this->attempt($request, $response, "/bills/{$bill['id']}", function (Input $in) use ($bill): string {
+            $dueOn = $in->date('due_on', $this->t('bills.due'));
+            // A bill belongs to its month: the one of its due date, as when it is created
+            if (substr($dueOn, 0, 7) !== $bill['ym']) {
+                throw new ValidationError($this->t('bills.due_in_month', ['month' => $this->translator->month($bill['ym'])]));
+            }
             $this->db->update('bills', (int) $bill['id'], [
                 'amount' => $in->amount('amount', $this->t('fields.amount'), true),
-                'due_on' => $in->date('due_on', $this->t('bills.due')),
+                'due_on' => $dueOn,
                 'unlinked_payment' => $in->amount('unlinked_payment', $this->t('bills.unlinked'), true),
             ]);
             $this->notice('good', 'bills.updated');

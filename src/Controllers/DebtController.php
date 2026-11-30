@@ -18,12 +18,7 @@ final class DebtController extends Controller
 
     private function debt(Request $request, string $id): array
     {
-        foreach ($this->budget->debts(Month::current()) as $debt) {
-            if ((int) $debt['id'] === (int) $id) {
-                return $debt;
-            }
-        }
-        throw new HttpNotFoundException($request);
+        return $this->budget->debts(Month::current(), (int) $id)[0] ?? throw new HttpNotFoundException($request);
     }
 
     private function fields(Input $in, bool $dueRequired): array
@@ -76,6 +71,11 @@ final class DebtController extends Controller
         $debt = $this->debt($request, $args['id']);
         return $this->attempt($request, $response, "/debts/{$debt['id']}", function (Input $in) use ($debt): string {
             $fields = $this->fields($in, true);
+            // Under lock, like a payment: the total cannot drop below what was already paid
+            $paid = $this->budget->lockDebt((int) $debt['id'])['paid'] ?? 0.0;
+            if ((float) $fields['total_amount'] < $paid) {
+                throw new ValidationError($this->t('debts.below_paid', ['paid' => $this->money->format($paid)]));
+            }
             $this->db->update('debts', (int) $debt['id'], $fields + ['note' => $in->text('note', $this->t('fields.note'), 255, false)]);
             // Its payments move with it, so the spending stays where the debt is budgeted
             if ((int) $fields['category_id'] !== (int) $debt['category_id']) {

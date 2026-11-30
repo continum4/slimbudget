@@ -34,7 +34,7 @@ If the panel writes in `public/.htaccess` (cPanel does, to choose the PHP versio
 
 ## Behind a proxy or CDN
 
-Add its addresses to `trusted_proxies`. Otherwise every visitor counts as one address, and anyone could use up your sign-in attempts.
+Add its addresses to `trusted_proxies`, one by one or as ranges (`'173.245.48.0/20'`, `'2400:cb00::/32'`): a CDN publishes the ranges it uses. Otherwise every visitor counts as one address, and anyone could use up your sign-in attempts.
 
 ## Backups
 

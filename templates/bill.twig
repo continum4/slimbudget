@@ -22,7 +22,7 @@
 <section class="card"><h2>{{ t('bills.details') }}</h2>
   <form method="post" action="/bills/{{ bill.id }}">{{ csrf() }}
     {{ ui.amount('amount', t('bills.month_amount'), old('amount', bill.amount|amount)) }}
-    <div class="field"><label for="due_on">{{ t('bills.due') }}</label><input type="date" id="due_on" name="due_on" value="{{ old('due_on', bill.due_on) }}" required></div>
+    <div class="field"><label for="due_on">{{ t('bills.due') }}</label><input type="date" id="due_on" name="due_on" min="{{ ym }}-01" max="{{ (ym ~ '-01')|date('Y-m-t') }}" value="{{ old('due_on', bill.due_on) }}" required></div>
     {{ ui.amount('unlinked_payment', t('bills.unlinked'), old('unlinked_payment', bill.unlinked_payment|amount)) }}
     <p class="note">{{ t('bills.unlinked_help') }}</p>
     <button>{{ t('bills.save') }}</button>

@@ -117,6 +117,7 @@ $admin->get("/bills/$pending");
 $admin->post("/bills/$pending/pay", ['spent_on' => Month::date($next, 20), 'description' => 'Music', 'category_id' => $id("SELECT id FROM categories WHERE name='Music'"), 'person_id' => 1, 'payment' => '5', 'card_id' => '']);
 $check('partial payment', $admin->sees('Payment recorded: Music.') && $admin->sees('Partial'));
 $check('group bill cannot be paid by hand', $admin->post("/bills/$groupBill/pay", ['payment' => '5'])->sees('calculated from the expenses of its group'));
+$check('bill due date stays in its month', $admin->post("/bills/$pending", ['amount' => '5', 'due_on' => Month::date(Month::add($next, 1), 2), 'unlinked_payment' => '0'])->sees('must be in') && $db->value('SELECT due_on FROM bills WHERE id=?', [$pending]) !== Month::date(Month::add($next, 1), 2));
 $admin->post("/bills/$pending", ['amount' => '5', 'due_on' => Month::date($next, 21), 'unlinked_payment' => '0']);
 $check('bill becomes paid', (bool) preg_match('/>Music<.*?Paid<\/span>/s', $admin->body));
 $check('nothing to generate', $admin->post("/months/$next/bills/generate")->sees('No recurring bill was missing.'));
@@ -128,6 +129,14 @@ $check('plan is a card purchase, not an expense', $admin->get("/months/$ym/cards
 $plan = $id("SELECT id FROM installment_plans WHERE concept='Test plan'");
 $check('plan range', $admin->post("/installments/$plan", ['card_id' => 1, 'concept' => 'Test plan', 'total_amount' => '1200', 'installments' => 6, 'start_month' => $next, 'end_month' => $ym])->sees('cannot be before'));
 $admin->post("/installments/$plan/delete");
+$projection = static fn (): array => array_column((new App\Services\Budget($db))->projection($next, 4), 'amount');
+$without = $projection();
+$admin->post("/months/$ym/installments", ['card_id' => 1, 'concept' => 'Test cents', 'total_amount' => '100', 'installments' => 3, 'start_month' => $next, 'purchased_on' => '', 'merchant' => '']);
+$added = array_map(static fn (float $a, float $b): float => round($a - $b, 2), $projection(), $without);
+$check('installments add up to the total, the last one takes the cents', $added === [33.33, 33.33, 33.34, 0.0], $added);
+$balance = static fn (string $month): float => array_column((new App\Services\Budget($db))->plans($month), 'balance', 'concept')['Test cents'];
+$check('and so does the balance', $balance($ym) === 100.0 && $balance($next) === 66.67 && $balance(Month::add($next, 2)) === 0.0 && $admin->get("/months/$ym/installments")->sees('Test cents'));
+$db->run("DELETE FROM installment_plans WHERE concept='Test cents'");
 
 // Supplier debts: paid in free amounts until a due date
 $debtCategory = $id("SELECT id FROM categories WHERE name='Credit card'");
@@ -164,6 +173,7 @@ $check('edited payment over the debt', $admin->post("/expenses/$payment", ['amou
 $admin->post("/expenses/$payment", ['amount' => '900'] + $paymentFields);
 $check('edited payment up to the debt', $id('SELECT amount FROM expenses WHERE id=?', [$payment]) === 900);
 $admin->post("/expenses/$payment", $paymentFields);
+$check('debt total not below what was paid', $admin->post("/debts/$debt", ['total_amount' => '299', 'due_on' => $db->value('SELECT due_on FROM debts WHERE id=?', [$debt]), 'note' => ''] + $debtFields)->sees('cannot be less than what is already paid') && $id('SELECT total_amount FROM debts WHERE id=?', [$debt]) === 900);
 $debtEdit = ['due_on' => $db->value('SELECT due_on FROM debts WHERE id=?', [$debt]), 'note' => ''] + $debtFields;
 $admin->post("/debts/$debt", ['category_id' => $otherCategory] + $debtEdit);
 $check('payments follow the debt category', $id('SELECT category_id FROM expenses WHERE id=?', [$payment]) === $otherCategory);
@@ -211,8 +221,8 @@ $green = $id("SELECT id FROM cards WHERE name='Green Card'");
 $statement = static fn (string $month, int $card): array => array_column($budget->cardStatements($month), null, 'id')[$card] ?? ['regular' => 0.0, 'installments' => 0.0, 'total' => 0.0];
 $spent = (float) $db->value('SELECT COALESCE(SUM(amount),0) FROM expenses WHERE card_id=? AND spent_on LIKE ?', [$green, "$previous-%"]);
 $check('calendar statement is last month\'s purchases', $spent > 0 && abs($statement($ym, $green)['regular'] - $spent) < 0.005);
-$plans = (float) $db->value('SELECT COALESCE(SUM(total_amount/installments),0) FROM installment_plans WHERE card_id=? AND start_month<=? AND end_month>=?', [$green, $ym, $ym]);
-$check('plus this month\'s installments', abs($statement($ym, $green)['total'] - $spent - $plans) < 0.011);
+$plans = array_sum(array_map(static fn (array $p): float => App\Services\Budget::installment((float) $p['total_amount'], (int) $p['installments'], $p['end_month'] === $ym), $db->all('SELECT * FROM installment_plans WHERE card_id=? AND start_month<=? AND end_month>=?', [$green, $ym, $ym])));
+$check('plus this month\'s installments', abs($statement($ym, $green)['total'] - $spent - $plans) < 0.005);
 $totals = $budget->summary($ym);
 $next1 = $statement($next, $green)['regular'];
 $db->run('INSERT INTO expenses (month_id, spent_on, description, category_id, person_id, amount, card_id) VALUES (?,?,?,?,1,100,?)', [$id('SELECT id FROM months WHERE ym=?', [$ym]), Month::date($ym, 2), 'Statement test', $expense['category_id'], $green]);

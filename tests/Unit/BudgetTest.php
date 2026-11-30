@@ -19,6 +19,20 @@ final class BudgetTest extends TestCase
         $this->assertSame(['critical', '100.2'], [Budget::status(1000, 1002)['level'], Budget::status(1000, 1002)['percent']]);
     }
 
+    public function testInstallmentsAddUpToTheTotal(): void
+    {
+        $this->assertSame(33.33, Budget::installment(100, 3, false));
+        $this->assertSame(33.34, Budget::installment(100, 3, true));
+        $this->assertSame(100.0, Budget::installment(100, 1, true));
+        $this->assertSame(1000.0, Budget::installment(12000, 12, true));
+        // 7 payments of 142.86 would be 1000.02: the last one gives the cents back
+        $this->assertSame(142.84, Budget::installment(1000, 7, true));
+        $this->assertSame(100.0, Budget::planBalance(100, 3, 3));
+        $this->assertSame(66.67, Budget::planBalance(100, 3, 2));
+        $this->assertSame(33.34, Budget::planBalance(100, 3, 1));
+        $this->assertSame(0.0, Budget::planBalance(100, 3, 0));
+    }
+
     public function testDebtPlan(): void
     {
         // Nothing paid yet: the total split over the three months
