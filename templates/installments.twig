@@ -10,7 +10,7 @@
 {% set looks = {paid: ['good', '✓'], partial: ['warn', '◔'], pending: ['warn', '○'], overdue: ['critical', '▲']} %}
 <div class="table-box"><table class="stackable"><caption class="visually-hidden">{{ t('debts.title') }}</caption><thead><tr><th scope="col">{{ t('debts.concept') }}</th><th scope="col">{{ t('fields.category') }}</th><th scope="col">{{ t('app.status') }}</th><th scope="col">{{ t('debts.due_on') }}</th><th scope="col" class="num">{{ t('debts.total') }}</th><th scope="col" class="num">{{ t('debts.paid') }}</th><th scope="col" class="num">{{ t('debts.balance') }}</th><th scope="col" class="num">{{ t('debts.set_aside', {month: ym|month_short}) }}</th></tr></thead><tbody>
 {% for d in debts %}<tr><th scope="row"><a href="/debts/{{ d.id }}">{{ d.concept }}</a>{% if d.supplier %} <small>{{ d.supplier }}</small>{% endif %}{% if d.note %} <span class="pill warn"><span aria-hidden="true">◔</span> {{ t('installments.with_note') }}</span>{% endif %}</th><td data-t="{{ t('fields.category') }}">{{ d.category }}</td>
-  <td data-t="{{ t('app.status') }}"><span class="pill {{ looks[d.status][0] }}"><span aria-hidden="true">{{ looks[d.status][1] }}</span> {{ t('debts.statuses.' ~ d.status) }}</span></td><td data-t="{{ t('debts.due_on') }}" class="date">{{ d.due_on|day }}</td>
+  <td data-t="{{ t('app.status') }}"><span class="pill {{ looks[d.status][0] }}"><span aria-hidden="true">{{ looks[d.status][1] }}</span> {{ t('debts.statuses.' ~ d.status) }}</span></td><td data-t="{{ t('debts.due_on') }}" class="date">{{ d.due_on|day }} <small>{{ t('debts.range', {from: d.first_month|month_short, to: d.due_on|slice(0, 7)|month_short, count: d.months}) }}</small></td>
   <td data-t="{{ t('debts.total') }}" class="num">{{ d.total_amount|money }}</td><td data-t="{{ t('debts.paid') }}" class="num">{{ d.paid|money }}</td><td data-t="{{ t('debts.balance') }}" class="num">{{ d.balance|money }}</td><td data-t="{{ t('debts.set_aside', {month: ym|month_short}) }}" class="num">{{ d.share|money }}</td></tr>
 {% else %}<tr><td colspan="8">{{ t('installments.none') }}</td></tr>{% endfor %}</tbody></table></div>
 {% endmacro %}
@@ -27,7 +27,7 @@
 <section class="card" id="debts"><h2>{{ t('debts.title') }}</h2><p class="note below">{{ t('debts.help') }}</p>{{ _self.debts(debts, ym) }}
   <details class="more" id="new-debt"{% if old('_form') == 'debt' %} open{% endif %}><summary>{{ t('debts.add') }}</summary>
     <form method="post" action="/months/{{ ym }}/debts" class="form-grid">{{ csrf() }}<input type="hidden" name="_form" value="debt">
-      {{ include('_debt_fields.twig', {v: {concept: '', supplier: '', category_id: '', total_amount: '', purchased_on: 'now'|date('Y-m-d'), due_on: ''}, due_required: false, form: 'debt'}) }}
+      {{ include('_debt_fields.twig', {v: {concept: '', supplier: '', category_id: '', total_amount: '', purchased_on: 'now'|date('Y-m-d'), start_month: '', due_on: ''}, due_required: false, form: 'debt'}) }}
       <div class="field form-end"><button class="primary">{{ t('debts.save') }}</button></div></form></details></section>
 <details class="card more"><summary>{{ t('installments.finished', {count: finished|length}) }}</summary>{{ _self.table(finished) }}</details>
 {% if paid_debts %}<details class="card more"><summary>{{ t('debts.finished', {count: paid_debts|length}) }}</summary>{{ _self.debts(paid_debts, ym) }}</details>{% endif %}
