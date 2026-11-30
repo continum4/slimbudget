@@ -34,12 +34,17 @@ final class DebtController extends Controller
             'category_id' => $in->id('category_id', $this->t('fields.category')),
             'total_amount' => $in->amount('total_amount', $this->t('debts.total')),
             'purchased_on' => $in->date('purchased_on', $this->t('debts.purchased_on')),
+            'start_month' => $in->raw('start_month') === '' ? null : $in->month('start_month', $this->t('debts.start_month')),
             'due_on' => $in->date('due_on', $this->t('debts.due_on'), $dueRequired),
         ];
-        // Same day TERM months later, clamped: Nov 30 gives Feb 28, not Mar 2
-        $fields['due_on'] ??= Month::date(Month::add(substr($fields['purchased_on'], 0, 7), self::TERM), (int) substr($fields['purchased_on'], 8, 2));
+        $bought = substr($fields['purchased_on'], 0, 7);
+        // TERM months from the first one to set aside, on the purchase day, clamped: Nov 30 gives Feb 28, not Mar 2
+        $fields['due_on'] ??= Month::date(Month::add($fields['start_month'] ?? Month::add($bought, 1), self::TERM - 1), (int) substr($fields['purchased_on'], 8, 2));
         if ($fields['due_on'] < $fields['purchased_on']) {
             throw new ValidationError($this->t('debts.bad_range'));
+        }
+        if ($fields['start_month'] !== null && ($fields['start_month'] < $bought || $fields['start_month'] > substr($fields['due_on'], 0, 7))) {
+            throw new ValidationError($this->t('debts.bad_start'));
         }
         return $fields;
     }

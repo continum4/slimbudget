@@ -3,7 +3,7 @@
 {% block title %}{{ debt.concept }}{% endblock %}
 {% block content %}
 {% set looks = {paid: ['good', '✓'], partial: ['warn', '◔'], pending: ['warn', '○'], overdue: ['critical', '▲']} %}
-<div class="page-head"><h1>{{ debt.concept }}</h1><p class="note"><a href="/months/{{ ym }}/installments#debts">{{ t('debts.back') }}</a>{% if debt.supplier %} · {{ debt.supplier }}{% endif %} · {{ t('bills.due_on', {date: debt.due_on|day}) }} · <span class="pill {{ looks[debt.status][0] }}"><span aria-hidden="true">{{ looks[debt.status][1] }}</span> {{ t('debts.statuses.' ~ debt.status) }}</span></p></div>
+<div class="page-head"><h1>{{ debt.concept }}</h1><p class="note"><a href="/months/{{ ym }}/installments#debts">{{ t('debts.back') }}</a>{% if debt.supplier %} · {{ debt.supplier }}{% endif %} · {{ t('bills.due_on', {date: debt.due_on|day}) }} · {{ t('debts.range', {from: debt.first_month|month_short, to: debt.due_on|slice(0, 7)|month_short, count: debt.months}) }} · <span class="pill {{ looks[debt.status][0] }}"><span aria-hidden="true">{{ looks[debt.status][1] }}</span> {{ t('debts.statuses.' ~ debt.status) }}</span></p></div>
 {% if debt.note %}<p class="notice info"><span class="icon" aria-hidden="true">◔</span> {{ debt.note }}</p>{% endif %}
 <dl class="kpis"><div><dt>{{ t('debts.balance') }}</dt><dd>{{ debt.balance|money }}</dd></div><div><dt>{{ t('debts.set_aside', {month: ym|month}) }}</dt><dd>{{ debt.share|money }}</dd></div><div><dt>{{ t('debts.paid') }}</dt><dd>{{ debt.paid|money }}</dd></div><div><dt>{{ t('debts.total') }}</dt><dd>{{ debt.total_amount|money }}</dd></div></dl>
 <div class="two-up">

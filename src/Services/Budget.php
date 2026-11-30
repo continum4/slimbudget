@@ -203,7 +203,9 @@ final class Budget
         foreach ($debts as &$debt) {
             $payments = $paid[$debt['id']] ?? [];
             $total = (float) $debt['total_amount'];
-            $plan = self::debtPlan($total, substr($debt['purchased_on'], 0, 7), substr($debt['due_on'], 0, 7), $payments, $current);
+            $debt['first_month'] = self::debtStart($debt['purchased_on'], $debt['due_on'], $debt['start_month']);
+            $debt['months'] = Month::diff($debt['first_month'], substr($debt['due_on'], 0, 7)) + 1;
+            $plan = self::debtPlan($total, $debt['first_month'], substr($debt['due_on'], 0, 7), $payments, $current);
             $debt['plan'] = $plan;
             $debt['paid'] = round(array_sum($payments), 2);
             $debt['balance'] = round(max(0, $total - $debt['paid']), 2);
@@ -224,7 +226,16 @@ final class Budget
     }
 
     /**
-     * What to set aside each month for a debt paid in free amounts. Months before $current count what was really paid,
+     * First month to set aside for a debt: the one chosen, or else the one after the purchase
+     * (the due month if it is due the month it was bought).
+     */
+    public static function debtStart(string $purchasedOn, string $dueOn, ?string $startMonth = null): string
+    {
+        return $startMonth ?? min(Month::add(substr($purchasedOn, 0, 7), 1), substr($dueOn, 0, 7));
+    }
+
+    /**
+     * What to set aside each month for a debt paid in free amounts. Months before $current or $first count what was really paid,
      * so the plan never adds up to more than the debt. From $current on, the balance not yet paid nor already recorded
      * for a later month is split evenly over the months left up to the due month, or asked all at once past due.
      *
@@ -240,8 +251,10 @@ final class Budget
         $balance = $total - array_sum(array_filter($paid, static fn (string $m): bool => $m < $current, ARRAY_FILTER_USE_KEY));
         $plan = [];
         for ($m = $from; $m <= $to; $m = Month::add($m, 1)) {
-            if ($m < $current) {
+            // Closed months, and months before the first one to set aside, count only what was paid
+            if ($m < $current || $m < $first) {
                 $plan[$m] = round($paid[$m] ?? 0.0, 2);
+                $balance -= $m < $current ? 0.0 : $paid[$m] ?? 0.0;
                 continue;
             }
             $later = array_sum(array_filter($paid, static fn (string $k): bool => $k > $m, ARRAY_FILTER_USE_KEY));

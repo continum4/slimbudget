@@ -37,6 +37,17 @@ final class BudgetTest extends TestCase
         $this->assertSame(['2026-10' => 300.0, '2026-11' => 150.0, '2026-12' => 150.0, '2027-01' => 150.0, '2027-02' => 150.0], Budget::debtPlan(900, '2026-11', '2027-02', ['2026-10' => 300], '2026-11'));
         // A payment already recorded for a later month is not asked again before it
         $this->assertSame(['2026-11' => 150.0, '2026-12' => 150.0, '2027-01' => 300.0, '2027-02' => 300.0], Budget::debtPlan(900, '2026-11', '2027-02', ['2027-01' => 300], '2026-11'));
+        // Bought on Nov 28 with the default term: set aside from December to February
+        $this->assertSame('2026-12', Budget::debtStart('2026-11-28', '2027-02-28'));
+        $this->assertSame(['2026-12' => 3000.0, '2027-01' => 3000.0, '2027-02' => 3000.0], Budget::debtPlan(9000, Budget::debtStart('2026-11-28', '2027-02-28'), '2027-02', [], '2026-11'));
+        // A payment in the purchase month counts as paid there; the rest is split from the first month on
+        $this->assertSame(['2026-11' => 300.0, '2026-12' => 200.0, '2027-01' => 200.0, '2027-02' => 200.0], Budget::debtPlan(900, '2026-12', '2027-02', ['2026-11' => 300], '2026-11'));
+        $this->assertSame(['2026-11' => 300.0, '2026-12' => 200.0, '2027-01' => 200.0, '2027-02' => 200.0], Budget::debtPlan(900, '2026-12', '2027-02', ['2026-11' => 300], '2026-12'));
+        // A chosen first month wins over the month after the purchase
+        $this->assertSame('2027-01', Budget::debtStart('2026-11-28', '2027-03-28', '2027-01'));
+        $this->assertSame(['2027-01' => 3000.0, '2027-02' => 3000.0, '2027-03' => 3000.0], Budget::debtPlan(9000, '2027-01', '2027-03', [], '2026-11'));
+        // Due the month it was bought: that same month
+        $this->assertSame('2026-11', Budget::debtStart('2026-11-02', '2026-11-30'));
         // Never budgets more than the debt, however it was paid
         foreach ([[], ['2026-11' => 500], ['2026-12' => 2999], ['2026-10' => 100, '2027-03' => 200]] as $paid) {
             foreach (['2026-11', '2026-12', '2027-02', '2027-05'] as $current) {
