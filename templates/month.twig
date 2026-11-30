@@ -44,28 +44,19 @@
       </details>
       {% endfor %}
     </section>
-    <div class="two-up">
-      {% if statements or next_total %}<section class="card"><h2>{{ t('statements.title') }}</h2>
-        {% if statements %}<table><caption class="visually-hidden">{{ t('statements.to_pay_in', {month: ym|month}) }}</caption><thead><tr><th scope="col">{{ t('fields.card') }}</th><th scope="col" class="num">{{ t('statements.to_pay') }}</th></tr></thead><tbody>
-          {% for c in statements %}<tr><th scope="row">{{ c.name }}{% if c.due_on %} <small>{{ t('bills.due_on', {date: c.due_on|day}) }}</small>{% endif %}</th><td class="num">{{ c.total|money }}</td></tr>{% endfor %}
-        </tbody><tfoot><tr><th scope="row">{{ t('app.total') }}</th><td class="num">{{ statements|reduce((a, c) => a + c.total, 0)|money }}</td></tr></tfoot></table>{% endif %}
-        <p class="note">{{ t('statements.next_so_far', {month: month_add(ym, 1)|month, amount: next_total|money}) }} <a href="/months/{{ ym }}/cards">{{ t('statements.details') }}</a></p>
-        <p class="note"><small>{{ t('statements.not_spending') }}</small></p>
-      </section>{% endif %}
-      <section class="card" id="incomes"><h2>{{ t('incomes.title') }}</h2>
-        <table><caption class="visually-hidden">{{ t('incomes.title') }}</caption><tbody>
-          {% for i in s.incomes %}{% set label = i.description ?: t('incomes.kinds.' ~ i.kind) %}<tr><th scope="row">{{ label }}</th><td class="num">{{ i.amount|money }}</td>
-            <td class="num">{% if me.role == 'admin' %}<form method="post" action="/incomes/{{ i.id }}/delete" data-confirm="{{ t('app.confirm_delete', {name: label}) }}">{{ csrf() }}<button class="plain" aria-label="{{ t('app.delete_named', {name: label}) }}">{{ t('app.delete') }}</button></form>{% endif %}</td></tr>{% endfor %}
-          {% for i in s.incomes_by_spending %}<tr><th scope="row">{{ t('incomes.by_spending', {name: i.name}) }} <small>{{ t('incomes.by_spending_note') }}</small></th><td class="num">{{ i.amount|money }}</td><td></td></tr>{% endfor %}
-        </tbody><tfoot><tr><th scope="row">{{ t('app.total') }}</th><td class="num">{{ s.total_income|money }}</td><td></td></tr></tfoot></table>
-        {% if me.role == 'admin' %}<details class="more"{% if old('kind') %} open{% endif %}><summary>{{ t('incomes.add') }}</summary>
-          <form method="post" action="/months/{{ ym }}/incomes">{{ csrf() }}
-            <div class="field"><label for="kind">{{ t('incomes.kind') }}</label><select id="kind" name="kind">{% for k in kinds %}<option value="{{ k }}"{% if old('kind') == k %} selected{% endif %}>{{ t('incomes.kinds.' ~ k) }}</option>{% endfor %}</select></div>
-            <div class="field"><label for="description">{{ t('app.optional', {label: t('fields.description')}) }}</label><input id="description" name="description" maxlength="120" value="{{ old('description') }}"></div>
-            {{ ui.amount('amount', t('fields.amount'), old('amount')) }}
-            <button class="primary">{{ t('incomes.add') }}</button></form></details>{% endif %}
-      </section>
-    </div>
+    <section class="card" id="incomes"><h2>{{ t('incomes.title') }}</h2>
+      <table><caption class="visually-hidden">{{ t('incomes.title') }}</caption><tbody>
+        {% for i in s.incomes %}{% set label = i.description ?: t('incomes.kinds.' ~ i.kind) %}<tr><th scope="row">{{ label }}</th><td class="num">{{ i.amount|money }}</td>
+          <td class="num">{% if me.role == 'admin' %}<form method="post" action="/incomes/{{ i.id }}/delete" data-confirm="{{ t('app.confirm_delete', {name: label}) }}">{{ csrf() }}<button class="plain" aria-label="{{ t('app.delete_named', {name: label}) }}">{{ t('app.delete') }}</button></form>{% endif %}</td></tr>{% endfor %}
+        {% for i in s.incomes_by_spending %}<tr><th scope="row">{{ t('incomes.by_spending', {name: i.name}) }} <small>{{ t('incomes.by_spending_note') }}</small></th><td class="num">{{ i.amount|money }}</td><td></td></tr>{% endfor %}
+      </tbody><tfoot><tr><th scope="row">{{ t('app.total') }}</th><td class="num">{{ s.total_income|money }}</td><td></td></tr></tfoot></table>
+      {% if me.role == 'admin' %}<details class="more"{% if old('kind') %} open{% endif %}><summary>{{ t('incomes.add') }}</summary>
+        <form method="post" action="/months/{{ ym }}/incomes" class="form-grid three-col">{{ csrf() }}
+          <div class="field"><label for="kind">{{ t('incomes.kind') }}</label><select id="kind" name="kind">{% for k in kinds %}<option value="{{ k }}"{% if old('kind') == k %} selected{% endif %}>{{ t('incomes.kinds.' ~ k) }}</option>{% endfor %}</select></div>
+          <div class="field"><label for="description">{{ t('app.optional', {label: t('fields.description')}) }}</label><input id="description" name="description" maxlength="120" value="{{ old('description') }}"></div>
+          {{ ui.amount('amount', t('fields.amount'), old('amount')) }}
+          <div class="field"><button class="primary">{{ t('incomes.add') }}</button></div></form></details>{% endif %}
+    </section>
   </div>
   <div class="aside">
     <section class="card"><h2>{{ t('bills.due_soon') }}</h2>
@@ -74,6 +65,13 @@
         {% for d in debts_due %}<tr><th scope="row"><a href="/debts/{{ d.id }}">{{ d.concept }}</a>{% if d.status == 'overdue' %} <span class="pill critical"><span aria-hidden="true">▲</span> {{ t('bills.statuses.overdue') }}</span>{% endif %} <small>{{ t('debts.of_balance', {balance: d.balance|money}) }}</small></th><td class="date">{{ d.due_on|day }}</td><td class="num">{{ d.pending|money }}</td></tr>{% endfor %}
       </tbody><tfoot><tr><th scope="row" colspan="2">{{ t('app.total') }}</th><td class="num">{{ (due|reduce((a, b) => a + b.remaining, 0) + debts_due|reduce((a, d) => a + d.pending, 0))|money }}</td></tr></tfoot></table>{% else %}<p>{{ t('bills.all_paid') }}</p>{% endif %}
     </section>
+    {% if statements or next_total %}<section class="card"><h2>{{ t('statements.title') }}</h2>
+      {% if statements %}<table><caption class="visually-hidden">{{ t('statements.to_pay_in', {month: ym|month}) }}</caption><thead><tr><th scope="col">{{ t('fields.card') }}</th><th scope="col" class="num">{{ t('statements.to_pay') }}</th></tr></thead><tbody>
+        {% for c in statements %}<tr><th scope="row">{{ c.name }}{% if c.due_on %} <small>{{ t('bills.due_on', {date: c.due_on|day}) }}</small>{% endif %}</th><td class="num">{{ c.total|money }}</td></tr>{% endfor %}
+      </tbody><tfoot><tr><th scope="row">{{ t('app.total') }}</th><td class="num">{{ statements|reduce((a, c) => a + c.total, 0)|money }}</td></tr></tfoot></table>{% endif %}
+      <p class="note">{{ t('statements.next_so_far', {month: month_add(ym, 1)|month, amount: next_total|money}) }} <a href="/months/{{ ym }}/cards">{{ t('statements.details') }}</a></p>
+      <p class="note"><small>{{ t('statements.not_spending') }}</small></p>
+    </section>{% endif %}
   </div>
 </div>
 {% endif %}
