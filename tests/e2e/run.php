@@ -142,7 +142,12 @@ $admin->post("/months/$ym/installments", ['card_id' => 1, 'concept' => 'Test cen
 $added = array_map(static fn (float $a, float $b): float => round($a - $b, 2), $projection(), $without);
 $check('installments add up to the total, the last one takes the cents', $added === [33.33, 33.33, 33.34, 0.0], $added);
 $balance = static fn (string $month): float => array_column((new App\Services\Budget($db))->plans($month), 'balance', 'concept')['Test cents'];
-$check('and so does the balance', $balance($ym) === 100.0 && $balance($next) === 66.67 && $balance(Month::add($next, 2)) === 0.0 && $admin->get("/months/$ym/installments")->sees('Test cents'));
+// The balance still owes the month's installment, as the card bill asks for it; it is done after the last month
+$check('and so does the balance', $balance($ym) === 100.0 && $balance($next) === 100.0 && $balance(Month::add($next, 2)) === 33.34 && $balance(Month::add($next, 3)) === 0.0 && $admin->get("/months/$ym/installments")->sees('Test cents'));
+$left = static fn (string $month): string => array_column((new App\Services\Budget($db))->plans($month), 'left_count', 'concept')['Test cents'] . ' of 3';
+$check('the month\'s installment is still left', [$left($ym), $left($next), $left(Month::add($next, 2)), $left(Month::add($next, 3))] === ['3 of 3', '3 of 3', '1 of 3', '0 of 3']);
+$balanceAfter = static fn (string $month): float => array_column((new App\Services\Budget($db))->plans($month), 'balance_after', 'concept')['Test cents'];
+$check('balance after the month leaves it out', $balanceAfter($next) === 66.67 && $balanceAfter(Month::add($next, 2)) === 0.0);
 $db->run("DELETE FROM installment_plans WHERE concept='Test cents'");
 
 // A card bill (in the debt category of the cards) asks for what their installments add up to, from the current month on
@@ -168,6 +173,22 @@ $check('a new plan raises it', (float) $db->value('SELECT amount FROM bills WHER
 $db->run("DELETE FROM installment_plans WHERE concept='Test card bill plan'");
 $db->run('DELETE FROM bills WHERE template_id=?', [$template]);
 $db->run('DELETE FROM bill_templates WHERE id=?', [$template]);
+
+// Changing a recurring bill changes its bills of this month on; a past month, or an amount typed in one month, stays
+$internet = $db->row("SELECT * FROM bill_templates WHERE name='Internet'");
+$internetBill = static fn (string $month): array => $db->row('SELECT b.name, b.amount, b.due_on FROM bills b JOIN months m ON m.id=b.month_id WHERE b.template_id=? AND m.ym=?', [$internet['id'], $month]);
+$db->run('UPDATE bills b JOIN months m ON m.id=b.month_id SET b.amount=47 WHERE b.template_id=? AND m.ym=?', [$internet['id'], $next]);
+$templateFields = ['category_id' => $internet['category_id'], 'group_id' => '', 'active' => 1];
+$check('recurring bill change is saved', $admin->get("/catalogs/bills/{$internet['id']}")->post("/catalogs/bills/{$internet['id']}", ['name' => 'Internet fiber', 'day' => 6, 'amount' => '50'] + $templateFields)->sees('They also apply to its bills'));
+$check('it reaches this month', $internetBill($ym) == ['name' => 'Internet fiber', 'amount' => '50.00', 'due_on' => Month::date($ym, 6)], $internetBill($ym));
+$check('and keeps an amount typed in a later month', $internetBill($next) == ['name' => 'Internet fiber', 'amount' => '47.00', 'due_on' => Month::date($next, 6)], $internetBill($next));
+$check('a past month stays', $internetBill($prev) == ['name' => 'Internet', 'amount' => '45.00', 'due_on' => Month::date($prev, 5)], $internetBill($prev));
+$admin->post("/catalogs/bills/{$internet['id']}", ['name' => 'Internet', 'day' => 5, 'amount' => '45'] + $templateFields);
+$db->run('UPDATE bills b JOIN months m ON m.id=b.month_id SET b.amount=45 WHERE b.template_id=? AND m.ym=?', [$internet['id'], $next]);
+$check('and changing it back restores this month', $internetBill($ym) == ['name' => 'Internet', 'amount' => '45.00', 'due_on' => Month::date($ym, 5)]);
+
+// A card needs its debt category, or its installments would be left out of the budget and its bill
+$check('a card needs a category', $admin->get('/catalogs/cards/1')->post('/catalogs/cards/1', ['name' => 'Blue Bank', 'alias' => 'Blue', 'category_id' => '', 'active' => 1])->sees('Choose: Category.') && $id('SELECT category_id FROM cards WHERE id=1') === $cardCategory);
 
 // Supplier debts: paid in free amounts until a due date
 $debtCategory = $id("SELECT id FROM categories WHERE name='Credit card'");
@@ -224,6 +245,11 @@ $admin->post("/months/$ym/debts", ['start_month' => $next] + $startFields);
 $check('start month moves the due date and the plan', $db->value("SELECT due_on FROM debts WHERE concept='Test start'") === Month::date(Month::add($ym, 3), 1) && abs($estimate() - $before - 300) < 0.005);
 $check('debt shows its range', $admin->get("/months/$ym/installments")->sees('3 months'));
 $db->run("DELETE FROM debts WHERE concept='Test start'");
+// A payment made early next month can count in this month, the one whose share it pays
+$admin->post("/debts/$debt/pay", ['spent_on' => Month::date($next, 2), 'counts_in' => $ym, 'description' => 'Late payment', 'payment' => '100', 'person_id' => 1, 'card_id' => '']);
+$check('payment counts in the chosen month', $admin->sees('Payment recorded in') && $db->value("SELECT m.ym FROM expenses x JOIN months m ON m.id=x.month_id WHERE x.description='Late payment'") === $ym);
+$check('chosen month must be a month', $admin->post("/debts/$debt/pay", ['spent_on' => Month::date($ym, 2), 'counts_in' => 'later', 'description' => 'Bad month', 'payment' => '10', 'person_id' => 1, 'card_id' => ''])->sees('Counts in') && $id("SELECT COUNT(*) FROM expenses WHERE description='Bad month'") === 0);
+$db->run("DELETE FROM expenses WHERE description='Late payment'");
 $admin->post("/debts/$debt/delete");
 $check('deleting a debt keeps its payments', $id("SELECT COUNT(*) FROM debts WHERE concept='Test stock'") === 0 && $id("SELECT COUNT(*) FROM expenses WHERE description='Payment' AND amount=300 AND debt_id IS NULL") === 1);
 $db->run("DELETE FROM expenses WHERE description='Payment' AND amount=300 AND debt_id IS NULL");

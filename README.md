@@ -81,6 +81,7 @@ An installation uses one currency. Changing it only changes how amounts are show
 - **Opening a month** copies the previous month's estimates and salary and adds the recurring bills. It happens with a button or with the first expense.
 - **"What this person spends counts as income":** for someone who pays part of the expenses from their own money, instead of recording their salary.
 - **A bill can follow a whole group** (for example, Food) instead of single payments.
+- **Changing a recurring bill** also changes its bills of the current month on; an amount or due date typed in one of those months stays, and past months keep what they had.
 - **A card bill asks for its installments:** a bill in the debt category of a card is the sum of that card's installments in its month, kept up to date while the month is current or ahead, and fixed once it ends.
 - **Deactivated categories** disappear from the lists, and stay in the months that already have an estimate for them.
 

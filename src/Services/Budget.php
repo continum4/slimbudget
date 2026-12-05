@@ -81,6 +81,27 @@ final class Budget
         return count($missing);
     }
 
+    /**
+     * Carries the changes of a recurring bill, given as it was before them, to its bills of the current month on.
+     * An amount or due date changed by hand in one of those months stays; earlier months keep what they had.
+     */
+    public function followTemplate(array $before): void
+    {
+        $template = $this->db->row('SELECT * FROM bill_templates WHERE id=?', [$before['id']]);
+        $bills = $this->db->all('SELECT b.id, b.amount, b.due_on, m.ym FROM bills b JOIN months m ON m.id = b.month_id WHERE b.template_id=? AND m.ym>=?', [$template['id'], Month::current()]);
+        foreach ($bills as $bill) {
+            $fields = ['name' => $template['name'], 'category_id' => $template['category_id'], 'group_id' => $template['group_id']];
+            if ((float) $bill['amount'] == (float) $before['amount']) {
+                $fields['amount'] = $template['amount'];
+            }
+            if ($bill['due_on'] === Month::date($bill['ym'], (int) $before['day'])) {
+                $fields['due_on'] = Month::date($bill['ym'], (int) $template['day']);
+            }
+            $this->db->update('bills', (int) $bill['id'], $fields);
+        }
+        $this->syncCardBills();
+    }
+
     /** Estimated, paid and balance by group and category, plus the balance of the month. */
     public function summary(string $ym): array
     {
@@ -217,20 +238,26 @@ final class Budget
         return $rows;
     }
 
-    /** Installment plans; "left" counts the payments after $ym. */
+    /**
+     * Installment plans. "left" and "balance" count the payments from $ym on, so this month's is still owed, as a card bill asks;
+     * "balance_after" is what is left once this month's is paid.
+     */
     public function plans(string $ym): array
     {
         $plans = $this->db->all(
             "SELECT p.*, k.name card, ROUND(p.total_amount / p.installments, 2) installment,
                     (p.start_month <= ? AND p.end_month >= ?) active_now,
                     CASE WHEN p.settled = 1 THEN 0
-                         ELSE LEAST(p.installments, GREATEST(0, PERIOD_DIFF(REPLACE(p.end_month,'-',''), REPLACE(?,'-','')))) END left_count
+                         ELSE LEAST(p.installments, GREATEST(0, PERIOD_DIFF(REPLACE(p.end_month,'-',''), REPLACE(?,'-','')))) END left_after
              FROM installment_plans p JOIN cards k ON k.id = p.card_id
              ORDER BY p.end_month, k.name, p.concept",
             [$ym, $ym, $ym]
         );
         foreach ($plans as &$plan) {
-            $plan['balance'] = self::planBalance((float) $plan['total_amount'], (int) $plan['installments'], (int) $plan['left_count']);
+            [$total, $count, $after] = [(float) $plan['total_amount'], (int) $plan['installments'], (int) $plan['left_after']];
+            $plan['left_count'] = $plan['settled'] ? 0 : min($count, $after + ($plan['active_now'] ? 1 : 0));
+            $plan['balance'] = self::planBalance($total, $count, $plan['left_count']);
+            $plan['balance_after'] = self::planBalance($total, $count, $after);
         }
         return $plans;
     }

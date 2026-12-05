@@ -29,7 +29,7 @@ final class InstallmentController extends Controller
             'finished' => array_values(array_filter($plans, static fn (array $p): bool => !$isCurrent($p))),
             'debts' => array_values(array_filter($debts, static fn (array $d): bool => $d['balance'] > 0)),
             'paid_debts' => array_values(array_filter($debts, static fn (array $d): bool => $d['balance'] == 0)),
-            'balance' => array_sum(array_column($plans, 'balance'))
+            'balance' => array_sum(array_column($plans, 'balance_after'))
                 + array_sum(array_column($debts, 'balance_after')),
             'projection' => $projection, 'cards' => $this->options('cards'), 'merchants' => $this->merchants(), 'categories' => $this->categories(), 'term' => DebtController::TERM,
             'chart' => Chart::columns(array_map(fn (array $p): string => $this->translator->monthShort($p['ym']), $projection), $series),

@@ -11,6 +11,7 @@
   {% if debt.balance > 0 %}
   <form method="post" action="/debts/{{ debt.id }}/pay">{{ csrf() }}
     <div class="field"><label for="spent_on">{{ t('fields.date') }}</label><input type="date" id="spent_on" name="spent_on" value="{{ old('spent_on', 'now'|date('Y-m-d')) }}" required></div>
+    <div class="field"><label for="counts_in">{{ t('app.optional', {label: t('debts.counts_in')}) }}</label><input type="month" id="counts_in" name="counts_in" placeholder="YYYY-MM" pattern="20\d\d-(0[1-9]|1[0-2])" value="{{ old('counts_in', '') }}"><small class="note">{{ t('debts.counts_in_hint') }}</small></div>
     <div class="field"><label for="description">{{ t('fields.description') }}</label><input id="description" name="description" maxlength="150" value="{{ old('description', t('debts.payment_of', {concept: debt.concept})) }}" required></div>
     {{ ui.amount('payment', t('fields.amount'), old('payment', (debt.pending ?: debt.balance)|amount)) }}
     {{ ui.people(people, old('person_id', default_person)) }}
