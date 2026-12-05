@@ -55,6 +55,7 @@ final class InstallmentController extends Controller
         return $this->attempt($request, $response, $url, function (Input $in) use ($url): string {
             $fields = $this->fields($in);
             $this->db->insert('installment_plans', $fields + ['end_month' => Month::add($fields['start_month'], $fields['installments'] - 1)]);
+            $this->budget->syncCardBills();
             $this->notice('good', 'installments.saved', ['concept' => $fields['concept']]);
             return $url;
         });
@@ -76,6 +77,7 @@ final class InstallmentController extends Controller
                 throw new ValidationError($this->t('installments.bad_range'));
             }
             $this->db->update('installment_plans', (int) $plan['id'], $fields + ['end_month' => $end, 'settled' => $in->checkbox('settled'), 'note' => $in->text('note', $this->t('fields.note'), 255, false)]);
+            $this->budget->syncCardBills();
             $this->notice('good', 'installments.updated');
             return '/months/' . Month::current() . '/installments';
         });
@@ -86,6 +88,7 @@ final class InstallmentController extends Controller
         $plan = $this->find($request, 'installment_plans', $args['id']);
         $this->audit($request, 'plan_deleted', "{$plan['concept']} · {$plan['total_amount']}");
         $this->db->run('DELETE FROM installment_plans WHERE id=?', [$plan['id']]);
+        $this->budget->syncCardBills();
         $this->notice('good', 'installments.deleted', ['concept' => $plan['concept']]);
         return $this->redirect($response, '/months/' . Month::current() . '/installments');
     }

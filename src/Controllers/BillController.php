@@ -56,7 +56,8 @@ final class BillController extends Controller
                 throw new ValidationError($this->t('bills.due_in_month', ['month' => $this->translator->month($bill['ym'])]));
             }
             $this->db->update('bills', (int) $bill['id'], [
-                'amount' => $in->amount('amount', $this->t('fields.amount'), true),
+                // A card bill's amount comes from its installments: the form does not send it
+                'amount' => $bill['from_cards'] ? $bill['amount'] : $in->amount('amount', $this->t('fields.amount'), true),
                 'due_on' => $dueOn,
                 'unlinked_payment' => $in->amount('unlinked_payment', $this->t('bills.unlinked'), true),
             ]);

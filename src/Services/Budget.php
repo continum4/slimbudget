@@ -170,11 +170,29 @@ final class Budget
         return ['level' => $over ? 'critical' : 'good', 'icon' => $over ? '▲' : '✓', 'key' => 'used', 'percent' => number_format($percent, $decimals)];
     }
 
+    /**
+     * A card bill is one in the debt category of a card. From the current month on, its amount is what the installments
+     * of those cards add up to in its month; earlier months keep the amount they had when they ended.
+     */
+    public function syncCardBills(): void
+    {
+        $this->db->run(
+            'UPDATE bills b JOIN months m ON m.id = b.month_id
+             SET b.amount = (SELECT COALESCE(SUM(' . self::installmentSql('p', 'm.ym') . '), 0)
+                             FROM installment_plans p JOIN cards k ON k.id = p.card_id
+                             WHERE k.category_id = b.category_id AND p.start_month <= m.ym AND p.end_month >= m.ym)
+             WHERE m.ym >= ? AND b.group_id IS NULL AND b.category_id IN (SELECT category_id FROM cards WHERE category_id IS NOT NULL)',
+            [Month::current()]
+        );
+    }
+
     /** Bills of $ym with what was paid and their status; with $only, just that bill (if it is in $ym). */
     public function bills(string $ym, ?int $only = null): array
     {
+        $this->syncCardBills();
         $rows = $this->db->all(
             'SELECT b.*, m.ym, c.name category, g.name group_name,
+                    (SELECT GROUP_CONCAT(k.name ORDER BY k.name SEPARATOR \', \') FROM cards k WHERE k.category_id = b.category_id) cards,
                     COALESCE((SELECT SUM(x.amount) FROM expenses x WHERE x.bill_id = b.id), 0) linked,
                     CASE WHEN b.group_id IS NULL THEN 0 ELSE COALESCE((SELECT SUM(x.amount) FROM expenses x JOIN categories k ON k.id = x.category_id
                          WHERE x.month_id = b.month_id AND k.group_id = b.group_id), 0) END group_spent
@@ -184,6 +202,8 @@ final class Budget
             $only !== null ? [$ym, $only] : [$ym]
         );
         foreach ($rows as &$bill) {
+            // Same rule as syncCardBills(): the amount of a card bill is calculated, not typed
+            $bill['from_cards'] = $bill['group_id'] === null && $bill['cards'] !== null && $bill['ym'] >= Month::current();
             $bill['paid'] = round($bill['group_id'] ? (float) $bill['group_spent'] : (float) $bill['linked'] + (float) $bill['unlinked_payment'], 2);
             $bill['remaining'] = round(max(0, (float) $bill['amount'] - $bill['paid']), 2);
             $bill['status'] = match (true) {

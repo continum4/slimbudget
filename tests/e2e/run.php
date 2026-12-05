@@ -143,6 +143,30 @@ $balance = static fn (string $month): float => array_column((new App\Services\Bu
 $check('and so does the balance', $balance($ym) === 100.0 && $balance($next) === 66.67 && $balance(Month::add($next, 2)) === 0.0 && $admin->get("/months/$ym/installments")->sees('Test cents'));
 $db->run("DELETE FROM installment_plans WHERE concept='Test cents'");
 
+// A card bill (in the debt category of the cards) asks for what their installments add up to, from the current month on
+$cardCategory = $id('SELECT category_id FROM cards WHERE id=1');
+$prev = Month::add($ym, -1);
+$template = $db->insert('bill_templates', ['name' => 'Test card bill', 'day' => 10, 'amount' => 1, 'category_id' => $cardCategory]);
+foreach ([$prev, $ym, $next] as $month) {
+    $admin->post("/months/$month/bills/generate");
+}
+$cardBill = static fn (string $month): array => array_column((new App\Services\Budget($db))->bills($month), null, 'template_id')[$template];
+$owed = static fn (string $month): float => round(array_sum(array_map(
+    static fn (array $p): float => App\Services\Budget::installment((float) $p['total_amount'], (int) $p['installments'], $p['end_month'] === $month),
+    $db->all('SELECT p.* FROM installment_plans p JOIN cards k ON k.id=p.card_id WHERE k.category_id=? AND p.start_month<=? AND p.end_month>=?', [$cardCategory, $month, $month])
+)), 2);
+$check('card bill asks for the installments of its cards', (float) $cardBill($ym)['amount'] === $owed($ym) && $owed($ym) > 0 && (float) $cardBill($next)['amount'] === $owed($next), [$cardBill($ym)['amount'], $owed($ym)]);
+$check('a past month keeps its amount', (float) $cardBill($prev)['amount'] === 1.0 && !$cardBill($prev)['from_cards']);
+$check('and says where it comes from', $admin->get('/bills/' . $cardBill($ym)['id'])->sees('Calculated: it is what the installments of Blue Bank, Green Card add up to') && !str_contains($admin->body, 'name="amount"'));
+$admin->post('/bills/' . $cardBill($ym)['id'], ['amount' => '5', 'due_on' => Month::date($ym, 10), 'unlinked_payment' => '0']);
+$check('it cannot be typed', (float) $cardBill($ym)['amount'] === $owed($ym));
+$before = (float) $cardBill($ym)['amount'];
+$admin->post("/months/$ym/installments", ['card_id' => 2, 'concept' => 'Test card bill plan', 'total_amount' => '300', 'installments' => 3, 'start_month' => $ym, 'purchased_on' => '', 'merchant' => '']);
+$check('a new plan raises it', (float) $db->value('SELECT amount FROM bills WHERE id=?', [$cardBill($ym)['id']]) === round($before + 100, 2));
+$db->run("DELETE FROM installment_plans WHERE concept='Test card bill plan'");
+$db->run('DELETE FROM bills WHERE template_id=?', [$template]);
+$db->run('DELETE FROM bill_templates WHERE id=?', [$template]);
+
 // Supplier debts: paid in free amounts until a due date
 $debtCategory = $id("SELECT id FROM categories WHERE name='Credit card'");
 $estimate = static function () use ($db, $ym, $debtCategory): float {
