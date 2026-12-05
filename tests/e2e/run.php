@@ -100,7 +100,9 @@ $coffee = $id("SELECT COUNT(*) FROM expenses WHERE description LIKE '%coffee%' O
 $coffeeMonths = $id("SELECT COUNT(DISTINCT month_id) FROM expenses WHERE description LIKE '%coffee%'");
 $admin->get('/search?q=coffee');
 $check('search finds every month', $admin->sees("id=\"results\">$coffee expenses<") && substr_count($admin->body, 'class="result-month"') === $coffeeMonths, [$coffee, $coffeeMonths]);
-$check('month heading keeps the text filter', $admin->sees("href=\"/months/$ym/expenses?q=coffee\""));
+// The demo fills the current month only up to today, so it may have no coffee yet
+$coffeeMonth = $db->value("SELECT MAX(m.ym) FROM expenses x JOIN months m ON m.id=x.month_id WHERE x.description LIKE '%coffee%'");
+$check('month heading keeps the text filter', $admin->sees("href=\"/months/$coffeeMonth/expenses?q=coffee\""), $coffeeMonth);
 $inRange = $id("SELECT COUNT(*) FROM expenses x JOIN months m ON m.id=x.month_id WHERE x.description LIKE '%coffee%' AND m.ym BETWEEN ? AND ?", [Month::add($ym, -2), $ym]);
 $check('reversed range is swapped', $admin->get('/search?q=coffee&from=' . $ym . '&to=' . Month::add($ym, -2))->sees("id=\"results\">$inRange expenses<") && $admin->sees('value="' . Month::add($ym, -2) . '"'));
 $check('bad month is ignored', $admin->get('/search?q=coffee&from=2026-13&to=x')->sees("id=\"results\">$coffee expenses<"));
