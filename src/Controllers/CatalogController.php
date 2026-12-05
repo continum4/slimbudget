@@ -16,7 +16,7 @@ final class CatalogController extends Controller
         'groups' => ['table' => 'category_groups', 'fields' => ['name' => ['text', 60], 'kind' => ['option', ['variable', 'fixed', 'savings']]]],
         'categories' => ['table' => 'categories', 'fields' => ['group_id' => ['ref', 'category_groups'], 'name' => ['text', 100], 'mode' => ['option', MonthController::MODES]]],
         'people' => ['table' => 'people', 'fields' => ['name' => ['text', 60], 'spending_is_income' => ['checkbox', null]]],
-        'cards' => ['table' => 'cards', 'fields' => ['name' => ['text', 80], 'alias' => ['text?', 40], 'category_id' => ['ref?', 'categories']]],
+        'cards' => ['table' => 'cards', 'fields' => ['name' => ['text', 80], 'alias' => ['text?', 40], 'category_id' => ['ref', 'categories']]],
         'bills' => ['table' => 'bill_templates', 'fields' => ['name' => ['text', 80], 'day' => ['integer', [1, 31]], 'amount' => ['amount', null], 'category_id' => ['ref?', 'categories'], 'group_id' => ['ref?', 'category_groups']]],
     ];
 
@@ -121,8 +121,13 @@ final class CatalogController extends Controller
         $catalog = $this->catalog($request, $args);
         $row = $this->find($request, $catalog['table'], $args['id']);
         return $this->attempt($request, $response, "/catalogs/{$catalog['key']}/{$row['id']}", function (Input $in) use ($catalog, $row): string {
-            $this->db->update($catalog['table'], (int) $row['id'], $this->fields($catalog, $in) + ['active' => $in->checkbox('active')]);
-            $this->notice('good', 'catalogs.saved');
+            $this->db->transaction(function () use ($catalog, $row, $in): void {
+                $this->db->update($catalog['table'], (int) $row['id'], $this->fields($catalog, $in) + ['active' => $in->checkbox('active')]);
+                if ($catalog['key'] === 'bills') {
+                    $this->budget->followTemplate($row);
+                }
+            });
+            $this->notice('good', $catalog['key'] === 'bills' ? 'catalogs.bill_saved' : 'catalogs.saved');
             return "/catalogs/{$catalog['key']}";
         });
     }

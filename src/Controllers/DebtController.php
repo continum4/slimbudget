@@ -86,7 +86,7 @@ final class DebtController extends Controller
         });
     }
 
-    /** Records a payment as an expense of the debt's category, in the month of its date. */
+    /** Records a payment as an expense of the debt's category, in the month it pays: the one chosen, or else the month of its date. */
     public function pay(Request $request, Response $response, array $args): Response
     {
         $debt = $this->debt($request, $args['id']);
@@ -98,7 +98,8 @@ final class DebtController extends Controller
             if ((float) $amount > $balance) {
                 throw new ValidationError($this->t('debts.over_balance', ['balance' => $this->money->format($balance)]));
             }
-            $ym = substr($spentOn, 0, 7);
+            // Counts in the month it pays, as a bill payment does, even if it is paid some days before or after
+            $ym = $in->raw('counts_in') === '' ? substr($spentOn, 0, 7) : $in->month('counts_in', $this->t('debts.counts_in'));
             $this->db->insert('expenses', [
                 'month_id' => $this->openMonth($request, $ym),
                 'spent_on' => $spentOn,
