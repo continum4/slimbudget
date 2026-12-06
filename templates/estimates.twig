@@ -10,7 +10,7 @@
       <thead><tr><th scope="col">{{ t('fields.category') }}</th><th scope="col" class="col-mode">{{ t('estimates.mode') }}</th><th scope="col" class="num col-amount">{{ t('estimates.fixed_amount') }}</th><th scope="col" class="num col-paid">{{ t('fields.paid') }}</th></tr></thead>
       {% for g in s.groups %}
       <tbody>
-        <tr class="group-row"><th colspan="4" scope="rowgroup">{{ g.name }}</th></tr>
+        <tr class="group-row"><th colspan="4" scope="rowgroup"><span class="with-icon">{{ icon(g.icon, 'small') }}{{ g.name }}</span></th></tr>
         {% for c in g.categories %}<tr><th scope="row" id="c{{ c.category_id }}">{{ c.name }}</th>
           <td data-t="{{ t('estimates.mode') }}"><select name="estimates[{{ c.category_id }}][mode]" aria-label="{{ t('estimates.mode_of', {name: c.name}) }}" data-mode>{% for m in modes %}<option value="{{ m }}"{% if c.mode == m %} selected{% endif %}>{{ t('modes.' ~ m) }}</option>{% endfor %}</select></td>
           <td data-t="{{ t('estimates.fixed_amount') }}" class="num"><input class="short" name="estimates[{{ c.category_id }}][amount]" inputmode="decimal" pattern="{{ amount_pattern() }}" data-example="{{ amount_example() }}" aria-labelledby="c{{ c.category_id }}" value="{{ (c.mode == 'fixed' ? (amounts[c.category_id] ?? 0) : 0)|amount }}"{% if c.mode != 'fixed' %} readonly{% endif %}></td>

@@ -4,7 +4,7 @@ A small self-hosted household budget, built with Slim 4, Twig and PDO. No fronte
 
 ![Month view](docs/screenshots/month.png)
 
-- **Month at a glance:** balance, income, budgeted and paid, by group and category.
+- **Month at a glance:** balance, income, budgeted and paid, by group and category. Each group can show an icon beside its name, in the month, estimates, year and expense lists.
 - **Three kinds of estimate:** fixed, automatic (same as what you paid) or installments.
 - **Bills:** recurring bills are created each month; their status comes from the payments you record.
 - **Installment plans:** a purchase in installments is not an expense; each installment counts when you pay the card. Includes an 18-month projection.

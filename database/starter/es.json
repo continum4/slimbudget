@@ -1,5 +1,6 @@
 {
   "_kinds": {"Ahorro": "savings", "Deuda": "fixed", "Vivienda": "fixed"},
+  "_icons": {"Ahorro": "bank", "Comida": "cart", "Deuda": "card", "Ocio": "ticket", "Otros": "dots", "Personal": "shirt", "Salud": "health", "Servicios": "bolt", "Suscripciones": "screen", "Transporte": "car", "Vivienda": "house"},
   "Ahorro": { "Fondo de emergencias": "fixed", "Inversiones": "fixed" },
   "Comida": { "A domicilio": "fixed", "Café": "auto", "Restaurantes": "auto", "Supermercado": "fixed" },
   "Deuda": { "Tarjeta de crédito": "installments" },

@@ -27,9 +27,10 @@ function seedStarter(Database $db, string $file): void
 {
     $starter = json_decode(file_get_contents($file), true, 4, JSON_THROW_ON_ERROR);
     $kinds = $starter['_kinds'] ?? [];
-    unset($starter['_kinds']);
+    $icons = $starter['_icons'] ?? [];
+    unset($starter['_kinds'], $starter['_icons']);
     foreach ($starter as $group => $categories) {
-        $groupId = $db->insert('category_groups', ['name' => $group, 'kind' => $kinds[$group] ?? 'variable']);
+        $groupId = $db->insert('category_groups', ['name' => $group, 'kind' => $kinds[$group] ?? 'variable', 'icon' => $icons[$group] ?? null]);
         foreach ($categories as $name => $mode) {
             $db->insert('categories', ['group_id' => $groupId, 'name' => $name, 'mode' => $mode]);
         }

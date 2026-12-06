@@ -15,7 +15,7 @@ final class YearController extends Controller
     {
         $year = (int) $args['year'];
         $months = array_column($this->db->all('SELECT ym FROM months WHERE ym LIKE ? ORDER BY ym', ["$year-%"]), 'ym');
-        $table = $income = $paid = $estimated = [];
+        $table = $icons = $income = $paid = $estimated = [];
         foreach ($months as $ym) {
             $summary = $this->budget->summary($ym);
             $income[] = $summary['total_income'];
@@ -23,10 +23,11 @@ final class YearController extends Controller
             $estimated[] = $summary['estimated'];
             foreach ($summary['groups'] as $group) {
                 $table[$group['name']][$ym] = $group['paid'];
+                $icons[$group['name']] = $group['icon'];
             }
         }
         return $this->render($response, 'year.twig', [
-            'year' => $year, 'ym' => $months ? end($months) : Month::current(), 'months' => $months, 'table' => $table,
+            'year' => $year, 'ym' => $months ? end($months) : Month::current(), 'months' => $months, 'table' => $table, 'icons' => $icons,
             'totals' => ['paid' => $paid, 'estimated' => $estimated, 'income' => $income],
             'chart' => Chart::columns(array_map($this->translator->monthShort(...), $months), [$this->t('year.income') => $income, $this->t('year.spending') => $paid]),
         ]);

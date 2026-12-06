@@ -113,7 +113,7 @@ final class Budget
         // A category with a debt to set aside stays listed even if it was deactivated
         $withDebt = implode(',', array_map('intval', array_keys(array_filter($debts))));
         $rows = $this->db->all(
-            "SELECT g.id group_id, g.name group_name, c.id category_id, c.name, COALESCE(e.mode, c.mode) mode,
+            "SELECT g.id group_id, g.name group_name, g.icon group_icon, c.id category_id, c.name, COALESCE(e.mode, c.mode) mode,
                     COALESCE(x.paid, 0) paid,
                     CASE COALESCE(e.mode, c.mode)
                       WHEN 'auto' THEN COALESCE(x.paid, 0)
@@ -137,7 +137,7 @@ final class Budget
             $row['estimated'] = round((float) $row['estimated'] + ($row['mode'] === 'installments' ? $debts[$row['category_id']] ?? 0.0 : 0.0), 2);
             $row['paid'] = round((float) $row['paid'], 2);
             $key = $row['group_id'];
-            $groups[$key] ??= ['id' => $key, 'name' => $row['group_name'], 'categories' => [], 'estimated' => 0.0, 'paid' => 0.0];
+            $groups[$key] ??= ['id' => $key, 'name' => $row['group_name'], 'icon' => $row['group_icon'], 'categories' => [], 'estimated' => 0.0, 'paid' => 0.0];
             $groups[$key]['categories'][] = $row + ['balance' => round($row['estimated'] - $row['paid'], 2)];
             $groups[$key]['estimated'] = round($groups[$key]['estimated'] + $row['estimated'], 2);
             $groups[$key]['paid'] = round($groups[$key]['paid'] + $row['paid'], 2);

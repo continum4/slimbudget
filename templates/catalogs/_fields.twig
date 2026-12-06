@@ -1,7 +1,11 @@
 {% for field, d in catalog.fields %}
 {% set type = d[0] %}{% set label = t('catalogs.fields.' ~ field) %}{% set value = old(field, row[field] ?? '') %}
-<div class="field">
-  {% if type == 'checkbox' %}<label><input type="checkbox" name="{{ field }}" value="1"{% if value %} checked{% endif %}> {{ label }}</label>
+<div class="field{% if type == 'icon' %} wide{% endif %}">
+  {% if type == 'icon' %}<fieldset class="icon-picker"><legend>{{ t('app.optional', {label: label}) }}</legend><div class="icon-choices">
+    <label title="{{ t('app.none') }}"><input type="radio" name="{{ field }}" value=""{% if not value %} checked{% endif %}><span aria-hidden="true">—</span><span class="visually-hidden">{{ t('app.none') }}</span></label>
+    {% for key in icon_names() %}<label title="{{ t('icons.' ~ key) }}"><input type="radio" name="{{ field }}" value="{{ key }}"{% if key == value %} checked{% endif %}>{{ icon(key) }}<span class="visually-hidden">{{ t('icons.' ~ key) }}</span></label>{% endfor %}
+  </div></fieldset>
+  {% elseif type == 'checkbox' %}<label><input type="checkbox" name="{{ field }}" value="1"{% if value %} checked{% endif %}> {{ label }}</label>
   {% else %}<label for="{{ field }}">{{ type ends with '?' ? t('app.optional', {label: label}) : label }}</label>
     {% if type starts with 'ref' %}<select id="{{ field }}" name="{{ field }}"{% if type == 'ref' %} required{% endif %}><option value="">{{ t(type == 'ref' ? 'app.choose' : 'app.none') }}</option>{% for o in references[field] %}<option value="{{ o.id }}"{% if o.id == value %} selected{% endif %}>{{ o.name }}</option>{% endfor %}</select>
     {% elseif type == 'option' %}<select id="{{ field }}" name="{{ field }}">{% for o in d[1] %}<option value="{{ o }}"{% if o == value %} selected{% endif %}>{{ t((field == 'kind' ? 'group_kinds.' : 'modes.') ~ o) }}</option>{% endfor %}</select>

@@ -14,7 +14,7 @@ final class ExpenseController extends Controller
 {
     private const FROM = ' FROM expenses x JOIN months m ON m.id=x.month_id JOIN categories c ON c.id=x.category_id JOIN category_groups g ON g.id=c.group_id
         JOIN people p ON p.id=x.person_id LEFT JOIN cards k ON k.id=x.card_id';
-    private const SELECT = 'SELECT x.*, m.ym, c.name category, c.group_id, g.name group_name, p.name person, COALESCE(k.alias, k.name) card' . self::FROM;
+    private const SELECT = 'SELECT x.*, m.ym, c.name category, c.group_id, g.name group_name, g.icon group_icon, p.name person, COALESCE(k.alias, k.name) card' . self::FROM;
     private const PER_PAGE = 50;
 
     /** Text and catalog filters from the query string, as [filters, SQL conditions, parameters]. */

@@ -1,5 +1,6 @@
 {
   "_kinds": {"Debt": "fixed", "Housing": "fixed", "Savings": "savings"},
+  "_icons": {"Debt": "card", "Food": "cart", "Health": "health", "Housing": "house", "Leisure": "ticket", "Other": "dots", "Personal": "shirt", "Savings": "bank", "Subscriptions": "screen", "Transport": "car", "Utilities": "bolt"},
   "Debt": { "Credit card": "installments" },
   "Food": { "Coffee": "auto", "Delivery": "fixed", "Eating out": "auto", "Groceries": "fixed" },
   "Health": { "Doctor": "auto", "Pharmacy": "auto" },

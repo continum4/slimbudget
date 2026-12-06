@@ -11,6 +11,7 @@ use App\Middleware\Session;
 use App\Services\ClientIp;
 use App\Services\Clock;
 use App\Services\Gate;
+use App\Services\Icons;
 use App\Services\Money;
 use App\Services\Month;
 use App\Services\Settings;
@@ -64,6 +65,8 @@ $container = new Container([
         // With $form, only the values sent by that form: pages with two forms sharing field names
         $env->addFunction(new TwigFunction('old', static fn (string $key, mixed $default = '', ?string $form = null): mixed => ($form === null || ($_SESSION['old_now']['_form'] ?? null) === $form) ? ($_SESSION['old_now'][$key] ?? $default) : $default));
         $env->addFunction(new TwigFunction('month_add', Month::add(...)));
+        $env->addFunction(new TwigFunction('icon', Icons::html(...), ['is_safe' => ['html']]));
+        $env->addFunction(new TwigFunction('icon_names', static fn (): array => array_keys(Icons::PATHS)));
         $env->addFunction(new TwigFunction('asset', static fn (string $file): string => "/assets/$file?v=" . @filemtime("$root/public/assets/$file")));
         return $twig;
     },
