@@ -317,6 +317,18 @@ $check('group kind saved', $admin->post("/catalogs/groups/$food", ['name' => 'Fo
 $check('bad group kind', $admin->get("/catalogs/groups/$food")->post("/catalogs/groups/$food", ['name' => 'Food', 'kind' => 'nope', 'active' => 1])->status === 200 && $db->value('SELECT kind FROM category_groups WHERE id=?', [$food]) === 'savings');
 $admin->get("/catalogs/groups/$food")->post("/catalogs/groups/$food", ['name' => 'Food', 'kind' => 'variable', 'active' => 1]);
 
+// A group's icon: picked in the catalog, shown beside its name; none is allowed, an unknown one is not
+$check('starter groups have icons', $id('SELECT COUNT(*) FROM category_groups WHERE icon IS NULL') === 1 && $db->value('SELECT icon FROM category_groups WHERE name=?', ['Housing']) === 'house');
+$check('a group without an icon is saved as none', $db->value('SELECT icon FROM category_groups WHERE id=?', [$food]) === null);
+$check('the catalog offers the icons', $admin->get("/catalogs/groups/$food")->sees('name="icon" value="plane"') && substr_count($admin->body, 'name="icon"') === count(App\Services\Icons::PATHS) + 1);
+$admin->post("/catalogs/groups/$food", ['name' => 'Food', 'kind' => 'variable', 'icon' => 'plane', 'active' => 1]);
+$check('group icon saved', $db->value('SELECT icon FROM category_groups WHERE id=?', [$food]) === 'plane');
+$check('unknown icon refused', $admin->get("/catalogs/groups/$food")->post("/catalogs/groups/$food", ['name' => 'Food', 'kind' => 'variable', 'icon' => '"><b>x', 'active' => 1])->status === 200 && $db->value('SELECT icon FROM category_groups WHERE id=?', [$food]) === 'plane');
+$plane = App\Services\Icons::PATHS['plane'];
+$check('icon beside the group in the month', (bool) preg_match('/<span class="name"><span class="icon" aria-hidden="true"><svg[^>]*><path d="' . preg_quote($plane, '/') . '"\/><\/svg><\/span>Food<\/span>/', $admin->get("/months/$ym")->body));
+$check('and in estimates, year and expenses', $admin->get("/months/$ym/estimates")->sees($plane) && $admin->get('/years/' . substr($ym, 0, 4))->sees($plane) && $admin->get("/months/$ym/expenses")->sees($plane));
+$admin->post("/catalogs/groups/$food", ['name' => 'Food', 'kind' => 'variable', 'icon' => 'cart', 'active' => 1]);
+
 // Card column: a merchant without a card shows a dash for the card, and the merchant below
 $cash = $id("SELECT x.id FROM expenses x JOIN months m ON m.id=x.month_id WHERE m.ym=? AND x.card_id IS NULL ORDER BY x.id LIMIT 1", [$ym]);
 $db->run("UPDATE expenses SET merchant='Test shop' WHERE id=?", [$cash]);

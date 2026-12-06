@@ -31,7 +31,7 @@
     <section class="card group-list"><h2>{{ t('month.where') }}</h2>
       {% for g in s.groups %}
       <details class="group">
-        <summary><span class="name">{{ g.name }}</span>{{ ui.bar(g.paid, g.estimated, g.status.level) }}<span class="figures"><strong>{{ g.paid|money }}</strong> <small>/ {{ g.estimated|money }}</small></span>{{ ui.status(g.status) }}</summary>
+        <summary><span class="name">{{ icon(g.icon) }}{{ g.name }}</span>{{ ui.bar(g.paid, g.estimated, g.status.level) }}<span class="figures"><strong>{{ g.paid|money }}</strong> <small>/ {{ g.estimated|money }}</small></span>{{ ui.status(g.status) }}</summary>
         {% set used = g.categories|filter(c => c.estimated or c.paid) %}
         {% if used %}<div class="table-box"><table class="stackable category-table">
           <caption class="visually-hidden">{{ t('month.categories_of', {group: g.name}) }}</caption>

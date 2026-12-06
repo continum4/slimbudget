@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Services\Icons;
 use App\Services\Input;
 use App\Services\Month;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -13,7 +14,7 @@ use Slim\Exception\HttpNotFoundException;
 final class CatalogController extends Controller
 {
     private const CATALOGS = [
-        'groups' => ['table' => 'category_groups', 'fields' => ['name' => ['text', 60], 'kind' => ['option', ['variable', 'fixed', 'savings']]]],
+        'groups' => ['table' => 'category_groups', 'fields' => ['name' => ['text', 60], 'kind' => ['option', ['variable', 'fixed', 'savings']], 'icon' => ['icon', null]]],
         'categories' => ['table' => 'categories', 'fields' => ['group_id' => ['ref', 'category_groups'], 'name' => ['text', 100], 'mode' => ['option', MonthController::MODES]]],
         'people' => ['table' => 'people', 'fields' => ['name' => ['text', 60], 'spending_is_income' => ['checkbox', null]]],
         'cards' => ['table' => 'cards', 'fields' => ['name' => ['text', 80], 'alias' => ['text?', 40], 'category_id' => ['ref', 'categories']]],
@@ -88,6 +89,7 @@ final class CatalogController extends Controller
                 'amount' => $in->amount($field, $label, true),
                 'checkbox' => $in->checkbox($field),
                 'option' => $in->option($field, $label, $extra),
+                'icon' => $in->raw($field) === '' ? null : $in->option($field, $label, array_keys(Icons::PATHS)),
                 'ref', 'ref?' => $in->id($field, $label, $type === 'ref'),
             };
         }
