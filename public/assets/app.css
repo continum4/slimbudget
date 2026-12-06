@@ -160,11 +160,12 @@
   .icon-picker { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
   .icon-picker legend { padding: 0; margin-block-end: var(--space-2); }
   .icon-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); gap: var(--space-2); }
-  .icon-choices label { display: grid; place-items: center; min-block-size: 2.75rem; border: 1px solid var(--line); border-radius: var(--radius-2); background: var(--field); cursor: pointer; color: var(--muted); }
-  .icon-choices label:hover { border-color: var(--accent); }
-  .icon-choices label:has(:checked) { border: 2px solid var(--accent); background: var(--surface-2); color: var(--ink); }
-  .icon-choices label:has(:focus-visible) { outline: 3px solid var(--series-1); outline-offset: 2px; }
-  .icon-choices input { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; }
+  /* .icon-picker in front: it must beat .field label:has(> input), which lays a label out as a row */
+  .icon-picker .icon-choices > label { display: grid; place-items: center; gap: 0; position: relative; min-block-size: 2.75rem; border: 1px solid var(--line); border-radius: var(--radius-2); background: var(--field); cursor: pointer; color: var(--muted); }
+  .icon-picker .icon-choices > label:hover { border-color: var(--accent); }
+  .icon-picker .icon-choices > label:has(:checked) { border: 2px solid var(--accent); background: var(--surface-2); color: var(--ink); }
+  .icon-picker .icon-choices > label:has(:focus-visible) { outline: 3px solid var(--series-1); outline-offset: 2px; }
+  .icon-choices input { position: absolute; inset: 0; margin: 0; opacity: 0; inline-size: 100%; block-size: 100%; cursor: pointer; }
   .icon-choices .icon { background: none; }
 
   .kpis { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); margin: 0; }
