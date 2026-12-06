@@ -6,7 +6,7 @@
     <td class="date">{{ x.spent_on|day }}</td>
     <th scope="row">{% if me.role == 'admin' or x.created_by == me.id %}<a href="/expenses/{{ x.id }}">{{ x.description }}</a>{% else %}{{ x.description }}{% endif %}{% if x.needs_review %} <span class="pill warn"><span aria-hidden="true">◔</span> {{ t('expenses.review') }}</span> <small>{{ x.note }}</small>{% endif %}</th>
     <td>{{ x.category }} <small class="group-name">{{ x.group_name }}</small></td><td>{{ x.person }}</td>
-    <td>{{ x.card }}{% if x.merchant %} <small>{{ x.merchant }}</small>{% endif %}</td><td class="num">{{ x.amount|money }}</td>
+    <td>{% if x.card or x.merchant %}{% if x.card %}{{ x.card }}{% else %}<span aria-hidden="true">—</span><span class="visually-hidden">{{ t('fields.no_card') }}</span>{% endif %}{% if x.merchant %} <small>{{ x.merchant }}</small>{% endif %}{% endif %}</td><td class="num">{{ x.amount|money }}</td>
   </tr>{% endfor %}</tbody>
 </table></div>
 {% else %}<p>{{ t('expenses.none') }}</p>{% endif %}
