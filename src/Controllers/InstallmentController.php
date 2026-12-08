@@ -76,7 +76,7 @@ final class InstallmentController extends Controller
             if ($end < $fields['start_month']) {
                 throw new ValidationError($this->t('installments.bad_range'));
             }
-            $this->db->update('installment_plans', (int) $plan['id'], $fields + ['end_month' => $end, 'settled' => $in->checkbox('settled'), 'note' => $in->text('note', $this->t('fields.note'), 255, false)]);
+            $this->db->update('installment_plans', (int) $plan['id'], $fields + ['end_month' => $end, 'note' => $in->text('note', $this->t('fields.note'), 255, false)]);
             $this->budget->syncCardBills();
             $this->notice('good', 'installments.updated');
             return '/months/' . Month::current() . '/installments';

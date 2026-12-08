@@ -247,15 +247,14 @@ final class Budget
         $plans = $this->db->all(
             "SELECT p.*, k.name card, ROUND(p.total_amount / p.installments, 2) installment,
                     (p.start_month <= ? AND p.end_month >= ?) active_now,
-                    CASE WHEN p.settled = 1 THEN 0
-                         ELSE LEAST(p.installments, GREATEST(0, PERIOD_DIFF(REPLACE(p.end_month,'-',''), REPLACE(?,'-','')))) END left_after
+                    LEAST(p.installments, GREATEST(0, PERIOD_DIFF(REPLACE(p.end_month,'-',''), REPLACE(?,'-','')))) left_after
              FROM installment_plans p JOIN cards k ON k.id = p.card_id
              ORDER BY p.end_month, k.name, p.concept",
             [$ym, $ym, $ym]
         );
         foreach ($plans as &$plan) {
             [$total, $count, $after] = [(float) $plan['total_amount'], (int) $plan['installments'], (int) $plan['left_after']];
-            $plan['left_count'] = $plan['settled'] ? 0 : min($count, $after + ($plan['active_now'] ? 1 : 0));
+            $plan['left_count'] = min($count, $after + ($plan['active_now'] ? 1 : 0));
             $plan['balance'] = self::planBalance($total, $count, $plan['left_count']);
             $plan['balance_after'] = self::planBalance($total, $count, $after);
         }
