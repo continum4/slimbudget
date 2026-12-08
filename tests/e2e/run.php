@@ -323,6 +323,23 @@ $check('group kind saved', $admin->post("/catalogs/groups/$food", ['name' => 'Fo
 $check('bad group kind', $admin->get("/catalogs/groups/$food")->post("/catalogs/groups/$food", ['name' => 'Food', 'kind' => 'nope', 'active' => 1])->status === 200 && $db->value('SELECT kind FROM category_groups WHERE id=?', [$food]) === 'savings');
 $admin->get("/catalogs/groups/$food")->post("/catalogs/groups/$food", ['name' => 'Food', 'kind' => 'variable', 'active' => 1]);
 
+// Spending that counts as income can stop at a month: after it, the person's real income is recorded instead
+$prev = Month::add($ym, -1);
+$admin->post('/catalogs/people', ['name' => 'Test partner', 'spending_is_income' => 1, 'spending_income_until' => $prev]);
+$partner = $id("SELECT id FROM people WHERE name='Test partner'");
+$check('until month saved and listed', $db->value('SELECT spending_income_until FROM people WHERE id=?', [$partner]) === $prev && $admin->get('/catalogs/people')->sees('Test partner'));
+$check('a bad until month is refused', $admin->get("/catalogs/people/$partner")->post("/catalogs/people/$partner", ['name' => 'Test partner', 'spending_is_income' => 1, 'spending_income_until' => '2026-13', 'active' => 1])->status === 200 && $db->value('SELECT spending_income_until FROM people WHERE id=?', [$partner]) === $prev);
+$budget = new App\Services\Budget($db);
+foreach ([$prev, $ym] as $month) {
+    $db->insert('expenses', ['month_id' => $budget->ensureMonth($month), 'spent_on' => Month::date($month, 3), 'description' => 'Test partner spending', 'category_id' => $id('SELECT MIN(id) FROM categories'), 'person_id' => $partner, 'amount' => 70]);
+}
+$byPartner = static fn (string $month): array => array_column($budget->summary($month)['incomes_by_spending'], 'amount', 'name');
+$check('spending counts as income up to that month', (float) ($byPartner($prev)['Test partner'] ?? 0) === 70.0 && !isset($byPartner($ym)['Test partner']));
+$admin->post("/catalogs/people/$partner", ['name' => 'Test partner', 'spending_is_income' => 1, 'spending_income_until' => '', 'active' => 1]);
+$check('an empty until month has no end', (float) ($byPartner($ym)['Test partner'] ?? 0) === 70.0);
+$db->run("DELETE FROM expenses WHERE description='Test partner spending'");
+$db->run('DELETE FROM people WHERE id=?', [$partner]);
+
 // A group's icon: picked in the catalog, shown beside its name; none is allowed, an unknown one is not
 $check('starter groups have icons', $id('SELECT COUNT(*) FROM category_groups WHERE icon IS NULL') === 1 && $db->value('SELECT icon FROM category_groups WHERE name=?', ['Housing']) === 'house');
 $check('a group without an icon is saved as none', $db->value('SELECT icon FROM category_groups WHERE id=?', [$food]) === null);

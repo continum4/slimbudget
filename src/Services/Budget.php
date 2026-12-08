@@ -152,8 +152,8 @@ final class Budget
         $incomes = $this->db->all('SELECT * FROM incomes WHERE month_id=? ORDER BY kind, id', [$id]);
         $bySpending = $this->db->all(
             'SELECT p.name, SUM(x.amount) amount FROM expenses x JOIN people p ON p.id=x.person_id
-             WHERE x.month_id=? AND p.spending_is_income=1 GROUP BY p.id, p.name',
-            [$id]
+             WHERE x.month_id=? AND p.spending_is_income=1 AND (p.spending_income_until IS NULL OR p.spending_income_until >= ?) GROUP BY p.id, p.name',
+            [$id, $ym]
         );
         $income = array_sum(array_column($incomes, 'amount')) + array_sum(array_column($bySpending, 'amount'));
 
