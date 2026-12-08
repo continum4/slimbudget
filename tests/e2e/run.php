@@ -148,6 +148,12 @@ $left = static fn (string $month): string => array_column((new App\Services\Budg
 $check('the month\'s installment is still left', [$left($ym), $left($next), $left(Month::add($next, 2)), $left(Month::add($next, 3))] === ['3 of 3', '3 of 3', '1 of 3', '0 of 3']);
 $balanceAfter = static fn (string $month): float => array_column((new App\Services\Budget($db))->plans($month), 'balance_after', 'concept')['Test cents'];
 $check('balance after the month leaves it out', $balanceAfter($next) === 66.67 && $balanceAfter(Month::add($next, 2)) === 0.0);
+// Paid off early: the last payment month moves back and the plan stops being charged after it
+$cents = $id("SELECT id FROM installment_plans WHERE concept='Test cents'");
+$check('paying off early is the last month', $admin->get("/installments/$cents")->sees('Paid it off early?') && !str_contains($admin->body, 'name="settled"'));
+$admin->post("/installments/$cents", ['card_id' => 1, 'concept' => 'Test cents', 'total_amount' => '100', 'installments' => 3, 'start_month' => $next, 'end_month' => $next, 'purchased_on' => '', 'merchant' => '', 'note' => '']);
+$paidOff = array_map(static fn (float $a, float $b): float => round($a - $b, 2), $projection(), $without);
+$check('a plan paid off early is no longer charged', $paidOff === [33.34, 0.0, 0.0, 0.0] && $left(Month::add($next, 1)) === '0 of 3', $paidOff);
 $db->run("DELETE FROM installment_plans WHERE concept='Test cents'");
 
 // A card bill (in the debt category of the cards) asks for what their installments add up to, from the current month on
