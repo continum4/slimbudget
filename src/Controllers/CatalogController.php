@@ -16,7 +16,7 @@ final class CatalogController extends Controller
     private const CATALOGS = [
         'groups' => ['table' => 'category_groups', 'fields' => ['name' => ['text', 60], 'kind' => ['option', ['variable', 'fixed', 'savings']], 'icon' => ['icon', null]]],
         'categories' => ['table' => 'categories', 'fields' => ['group_id' => ['ref', 'category_groups'], 'name' => ['text', 100], 'mode' => ['option', MonthController::MODES]]],
-        'people' => ['table' => 'people', 'fields' => ['name' => ['text', 60], 'spending_is_income' => ['checkbox', null]]],
+        'people' => ['table' => 'people', 'fields' => ['name' => ['text', 60], 'spending_is_income' => ['checkbox', null], 'spending_income_until' => ['month?', null]]],
         'cards' => ['table' => 'cards', 'fields' => ['name' => ['text', 80], 'alias' => ['text?', 40], 'category_id' => ['ref', 'categories']]],
         'bills' => ['table' => 'bill_templates', 'fields' => ['name' => ['text', 80], 'day' => ['integer', [1, 31]], 'amount' => ['amount', null], 'category_id' => ['ref?', 'categories'], 'group_id' => ['ref?', 'category_groups']]],
     ];
@@ -88,6 +88,7 @@ final class CatalogController extends Controller
                 'integer' => $in->integer($field, $label, ...$extra),
                 'amount' => $in->amount($field, $label, true),
                 'checkbox' => $in->checkbox($field),
+                'month?' => $in->raw($field) === '' ? null : $in->month($field, $label),
                 'option' => $in->option($field, $label, $extra),
                 'icon' => $in->raw($field) === '' ? null : $in->option($field, $label, array_keys(Icons::PATHS)),
                 'ref', 'ref?' => $in->id($field, $label, $type === 'ref'),
