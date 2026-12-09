@@ -228,8 +228,9 @@
   .field { display: flex; flex-direction: column; gap: .3rem; min-inline-size: 0; }
   form:not(.form-grid) > .field { margin-block-end: var(--space-4); }
   .field label, .choices legend { font-size: .9375rem; color: var(--ink-2); }
-  /* A lone checkbox lines up with the controls next to it, not with their labels */
-  .form-grid > .field:has(> label > input[type=checkbox]) { align-self: end; }
+  /* A lone checkbox lines up with the controls next to it, not with their labels: a blank line takes the place of the label
+     it has not got, so a hint under a neighbour does not push it down */
+  @media (width >= 40rem) { .form-grid > .field:not(.check-row):has(> label > input[type=checkbox])::before { content: "\a0"; font-size: .9375rem; } }
   .check-row { gap: 0; padding: var(--space-1) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-2); background: var(--surface-2); }
   .form-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); padding-block-start: var(--space-4); border-block-start: 1px solid var(--line); }
   .form-actions > .danger { margin-inline-start: auto; }
