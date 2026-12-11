@@ -185,6 +185,7 @@ $internet = $db->row("SELECT * FROM bill_templates WHERE name='Internet'");
 $internetBill = static fn (string $month): array => $db->row('SELECT b.name, b.amount, b.due_on FROM bills b JOIN months m ON m.id=b.month_id WHERE b.template_id=? AND m.ym=?', [$internet['id'], $month]);
 $db->run('UPDATE bills b JOIN months m ON m.id=b.month_id SET b.amount=47 WHERE b.template_id=? AND m.ym=?', [$internet['id'], $next]);
 $templateFields = ['category_id' => $internet['category_id'], 'group_id' => '', 'active' => 1];
+$check('the group of a recurring bill explains what it does', $admin->get('/catalogs/bills')->sees('With a group, everything spent in that group') && !$admin->get('/catalogs/categories')->sees('With a group, everything spent'));
 $check('recurring bill change is saved', $admin->get("/catalogs/bills/{$internet['id']}")->post("/catalogs/bills/{$internet['id']}", ['name' => 'Internet fiber', 'day' => 6, 'amount' => '50'] + $templateFields)->sees('They also apply to its bills'));
 $check('it reaches this month', $internetBill($ym) == ['name' => 'Internet fiber', 'amount' => '50.00', 'due_on' => Month::date($ym, 6)], $internetBill($ym));
 $check('and keeps an amount typed in a later month', $internetBill($next) == ['name' => 'Internet fiber', 'amount' => '47.00', 'due_on' => Month::date($next, 6)], $internetBill($next));
@@ -327,6 +328,7 @@ $admin->get("/catalogs/groups/$food")->post("/catalogs/groups/$food", ['name' =>
 $prev = Month::add($ym, -1);
 $admin->post('/catalogs/people', ['name' => 'Test partner', 'spending_is_income' => 1, 'spending_income_until' => $prev]);
 $partner = $id("SELECT id FROM people WHERE name='Test partner'");
+$check('the until month keeps its hint', $admin->get('/catalogs/people')->sees('The last month in which what this person spends'));
 $check('until month saved and listed', $db->value('SELECT spending_income_until FROM people WHERE id=?', [$partner]) === $prev && $admin->get('/catalogs/people')->sees('Test partner'));
 $check('a bad until month is refused', $admin->get("/catalogs/people/$partner")->post("/catalogs/people/$partner", ['name' => 'Test partner', 'spending_is_income' => 1, 'spending_income_until' => '2026-13', 'active' => 1])->status === 200 && $db->value('SELECT spending_income_until FROM people WHERE id=?', [$partner]) === $prev);
 $budget = new App\Services\Budget($db);
