@@ -1,5 +1,6 @@
 {% for field, d in catalog.fields %}
 {% set type = d[0] %}{% set label = t('catalogs.fields.' ~ field) %}{% set value = old(field, row[field] ?? '') %}
+{% set hint = lang_branch('catalogs.hints.' ~ catalog.key)[field] ?? null %}{% set described = hint ? ' aria-describedby="' ~ field ~ '-hint"' : '' %}
 <div class="field{% if type == 'icon' %} wide{% endif %}">
   {% if type == 'icon' %}<fieldset class="icon-picker"><legend>{{ t('app.optional', {label: label}) }}</legend><div class="icon-choices">
     <label title="{{ t('app.none') }}"><input type="radio" name="{{ field }}" value=""{% if not value %} checked{% endif %}><span aria-hidden="true">—</span><span class="visually-hidden">{{ t('app.none') }}</span></label>
@@ -7,12 +8,13 @@
   </div></fieldset>
   {% elseif type == 'checkbox' %}<label><input type="checkbox" name="{{ field }}" value="1"{% if value %} checked{% endif %}> {{ label }}</label>
   {% else %}<label for="{{ field }}">{{ type ends with '?' ? t('app.optional', {label: label}) : label }}</label>
-    {% if type starts with 'ref' %}<select id="{{ field }}" name="{{ field }}"{% if type == 'ref' %} required{% endif %}><option value="">{{ t(type == 'ref' ? 'app.choose' : 'app.none') }}</option>{% for o in references[field] %}<option value="{{ o.id }}"{% if o.id == value %} selected{% endif %}>{{ o.name }}</option>{% endfor %}</select>
+    {% if type starts with 'ref' %}<select id="{{ field }}" name="{{ field }}"{{ described|raw }}{% if type == 'ref' %} required{% endif %}><option value="">{{ t(type == 'ref' ? 'app.choose' : 'app.none') }}</option>{% for o in references[field] %}<option value="{{ o.id }}"{% if o.id == value %} selected{% endif %}>{{ o.name }}</option>{% endfor %}</select>
     {% elseif type == 'option' %}<select id="{{ field }}" name="{{ field }}">{% for o in d[1] %}<option value="{{ o }}"{% if o == value %} selected{% endif %}>{{ t((field == 'kind' ? 'group_kinds.' : 'modes.') ~ o) }}</option>{% endfor %}</select>
     {% elseif type == 'integer' %}<input type="number" id="{{ field }}" name="{{ field }}" min="{{ d[1][0] }}" max="{{ d[1][1] }}" value="{{ value }}" required>
-    {% elseif type == 'month?' %}<input type="month" id="{{ field }}" name="{{ field }}" placeholder="YYYY-MM" pattern="20\d\d-(0[1-9]|1[0-2])" value="{{ value }}"><small class="note">{{ t('catalogs.hints.' ~ field) }}</small>
+    {% elseif type == 'month?' %}<input type="month" id="{{ field }}" name="{{ field }}" placeholder="YYYY-MM" pattern="20\d\d-(0[1-9]|1[0-2])" value="{{ value }}"{{ described|raw }}>
     {% elseif type == 'amount' %}<input id="{{ field }}" name="{{ field }}" inputmode="decimal" pattern="{{ amount_pattern() }}" data-example="{{ amount_example() }}" value="{{ old(field, (row[field] ?? '')|amount) }}" required>
     {% else %}<input id="{{ field }}" name="{{ field }}" maxlength="{{ d[1] }}" autocomplete="off" value="{{ value }}"{% if type == 'text' %} required{% endif %}>{% endif %}
+    {% if hint %}<small class="note" id="{{ field }}-hint">{{ hint }}</small>{% endif %}
   {% endif %}
 </div>
 {% endfor %}
