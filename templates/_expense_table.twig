@@ -1,7 +1,7 @@
 {% if expenses %}
 <div class="table-box"><table class="ledger">
   <caption class="visually-hidden">{{ caption ?? t('expenses.title') }}</caption>
-  <thead><tr><th scope="col">{{ t('fields.date') }}</th><th scope="col">{{ t('fields.description') }}</th><th scope="col">{{ t('fields.category') }}</th><th scope="col">{{ t('fields.person') }}</th><th scope="col">{{ t('fields.card_merchant') }}</th><th scope="col" class="num">{{ t('fields.amount') }}</th></tr></thead>
+  <thead><tr><th scope="col">{{ t('fields.date') }}</th><th scope="col">{{ t('fields.description') }}</th><th scope="col">{{ t('fields.category') }}</th><th scope="col">{{ t('fields.person') }}</th><th scope="col">{{ t('fields.card_merchant')|e|replace({'/': '/<br>'})|raw }}</th><th scope="col" class="num">{{ t('fields.amount') }}</th></tr></thead>
   <tbody>{% for x in expenses %}<tr>
     <td class="date">{{ x.spent_on|day }}</td>
     <th scope="row">{% if me.role == 'admin' or x.created_by == me.id %}<a href="/expenses/{{ x.id }}">{{ x.description }}</a>{% else %}{{ x.description }}{% endif %}{% if x.needs_review %} <span class="pill warn"><span aria-hidden="true">◔</span> {{ t('expenses.review') }}</span> <small>{{ x.note }}</small>{% endif %}</th>
