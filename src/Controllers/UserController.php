@@ -43,7 +43,7 @@ final class UserController extends Controller
         }
         return [
             'username' => $username, 'name' => $in->text('name', $this->t('fields.name'), 80),
-            'role' => $in->option('role', $this->t('users.role'), self::ROLES), 'person_id' => $in->id('person_id', $this->t('fields.person'), false),
+            'role' => $in->option('role', $this->t('users.role'), self::ROLES), 'person_id' => $in->id('person_id', $this->t('users.default_person'), false),
         ];
     }
 
